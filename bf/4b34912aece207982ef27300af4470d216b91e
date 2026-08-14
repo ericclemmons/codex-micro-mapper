@@ -1,0 +1,19 @@
+Sources/CodexMicroMapperApp.swift
+  s_0116336ebe006b::t_d346a6c0330d74 15,19,33,57-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "bf4b34912aece207982ef27300af4470d216b91e",
+  "prompts": {},
+  "sessions": {
+    "s_0116336ebe006b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a00234-d650-7822-9534-68900f104413",
+        "model": "unknown"
+      },
+      "human_author": "Eric Clemmons <eclemmons@cloudflare.com>"
+    }
+  }
+}
