@@ -6,6 +6,7 @@ on:
     tags-ignore: ["**"]
 
 permissions:
+  actions: write
   contents: write
 
 jobs:
@@ -27,11 +28,13 @@ jobs:
           fi
 
       - name: Bump patch version
+        id: bump
         if: steps.check.outputs.skip == 'false'
         run: |
           CURRENT=$(grep -A1 CFBundleShortVersionString Resources/Info.plist | grep string | sed 's/.*<string>\(.*\)<\/string>/\1/')
           IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
           NEXT="${MAJOR}.${MINOR}.$((PATCH + 1))"
+          echo "tag=v${NEXT}" >> "$GITHUB_OUTPUT"
 
           if git rev-parse "v${NEXT}" >/dev/null 2>&1; then
             echo "v${NEXT} already tagged, skipping"
@@ -47,3 +50,13 @@ jobs:
           git tag "v${NEXT}"
           git push origin main
           git push origin "v${NEXT}"
+
+      - name: Start release
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run release.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main \
+            --field tag="${{ steps.bump.outputs.tag }}"
