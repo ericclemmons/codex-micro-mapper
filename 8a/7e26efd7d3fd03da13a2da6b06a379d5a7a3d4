@@ -1,0 +1,27 @@
+README.md
+  s_0116336ebe006b::t_0b8a619c611db8 16,54,56-59,61
+Sources/MapperController.swift
+  s_0116336ebe006b::t_2dcdb9b5451144 32,34
+Sources/Models.swift
+  s_0116336ebe006b::t_0297cd830644ee 62-76
+Sources/Views.swift
+  s_0116336ebe006b::t_790d778598faee 8-16,129-130,219,221,224,228,230-233,238,244,249,252-256,275,277-278,295,297,303,307,311
+Tests/ModelTests.swift
+  s_0116336ebe006b::t_7fb81daa1c2269 26-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "8a7e26efd7d3fd03da13a2da6b06a379d5a7a3d4",
+  "prompts": {},
+  "sessions": {
+    "s_0116336ebe006b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a00234-d650-7822-9534-68900f104413",
+        "model": "unknown"
+      },
+      "human_author": "Eric Clemmons <eclemmons@cloudflare.com>"
+    }
+  }
+}
