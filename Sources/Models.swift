@@ -59,6 +59,21 @@ struct ButtonMapping: Identifiable, Codable, Equatable {
         actionID: "ACT10",
         shortcut: .hyperSpace
     )
+
+    static let codex = ButtonMapping(
+        id: UUID(uuidString: "9D096C90-A2E5-4CF5-BC23-8BF9FEC998AE")!,
+        name: "Codex",
+        actionID: nil,
+        shortcut: nil
+    )
+
+    static let defaults = [microphone, codex]
+
+    static func addingMissingDefaults(to mappings: [ButtonMapping]) -> [ButtonMapping] {
+        mappings + defaults.filter { defaultMapping in
+            !mappings.contains { $0.id == defaultMapping.id }
+        }
+    }
 }
 
 struct HIDAction: Equatable {

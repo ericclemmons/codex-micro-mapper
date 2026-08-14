@@ -23,6 +23,16 @@ enum ModelTests {
         )
         precondition(raycastHyperSpace.displayName == "✦Space")
 
+        let legacyMappings = [ButtonMapping.microphone]
+        let migratedMappings = ButtonMapping.addingMissingDefaults(to: legacyMappings)
+        precondition(migratedMappings == [.microphone, .codex])
+
+        var customizedCodex = ButtonMapping.codex
+        customizedCodex.actionID = "ACT11"
+        customizedCodex.shortcut = controlA
+        let currentMappings = [.microphone, customizedCodex]
+        precondition(ButtonMapping.addingMissingDefaults(to: currentMappings) == currentMappings)
+
         print("Model tests passed")
     }
 }

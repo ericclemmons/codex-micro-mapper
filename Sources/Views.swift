@@ -5,7 +5,15 @@ struct MapperView: View {
     @ObservedObject var controller: MapperController
 
     private var microphone: ButtonMapping {
-        controller.mappings.first ?? .microphone
+        controller.mappings.first(where: { $0.id == ButtonMapping.microphone.id }) ?? .microphone
+    }
+
+    private var codex: ButtonMapping {
+        controller.mappings.first(where: { $0.id == ButtonMapping.codex.id }) ?? .codex
+    }
+
+    private var selectedMapping: ButtonMapping? {
+        controller.mappings.first { $0.id == controller.selectedMappingID }
     }
 
     var body: some View {
@@ -118,8 +126,8 @@ struct MapperView: View {
                 }
                 GridRow {
                     statusLights
-                    microphoneKey.gridCellColumns(2)
-                    lockedKey("brain.head.profile")
+                    mappingKey(microphone, icon: "mic.fill").gridCellColumns(2)
+                    mappingKey(codex, icon: "brain.head.profile")
                 }
             }
 
@@ -208,41 +216,44 @@ struct MapperView: View {
         .blockedCursor()
     }
 
-    private var microphoneKey: some View {
+    private func mappingKey(_ mapping: ButtonMapping, icon: String) -> some View {
         Button {
-            if controller.selectedMappingID == microphone.id {
+            if controller.selectedMappingID == mapping.id {
                 controller.cancelEditing()
             } else {
-                controller.beginMapping(microphone)
+                controller.beginMapping(mapping)
             }
         } label: {
             VStack(spacing: 3) {
-                Image(systemName: "mic.fill")
+                Image(systemName: icon)
                     .font(.system(size: 21, weight: .medium))
-                Text(microphoneLabel)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                Text(mappingLabel(mapping))
+                    .font(.system(size: mapping.id == codex.id ? 8 : 10, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .foregroundStyle(.black.opacity(0.82))
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(
-                controller.selectedMappingID == microphone.id
+                controller.selectedMappingID == mapping.id
                     ? AnyShapeStyle(Color.purple.opacity(0.42).gradient)
                     : AnyShapeStyle(keySurface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(controller.selectedMappingID == microphone.id ? .purple : .white.opacity(0.8), lineWidth: 2)
+                    .stroke(controller.selectedMappingID == mapping.id ? .purple : .white.opacity(0.8), lineWidth: 2)
             )
         }
         .buttonStyle(.plain)
         .pointingCursor()
-        .help("Click to change the microphone shortcut")
+        .help("Click to change the \(mapping.name.lowercased()) shortcut")
     }
 
-    private var microphoneLabel: String {
-        if controller.recordingShortcutForID == microphone.id { return "PRESS SHORTCUT" }
-        if controller.confirmingMappingID == microphone.id { return "PRESS MIC TO SAVE" }
-        return microphone.shortcut?.displayName ?? "PASS-THROUGH"
+    private func mappingLabel(_ mapping: ButtonMapping) -> String {
+        if controller.learningMappingID == mapping.id { return "PRESS \(mapping.name.uppercased())" }
+        if controller.recordingShortcutForID == mapping.id { return "PRESS SHORTCUT" }
+        if controller.confirmingMappingID == mapping.id { return "PRESS \(mapping.name.uppercased()) TO SAVE" }
+        return mapping.shortcut?.displayName ?? "PASS-THROUGH"
     }
 
     private var instructionCard: some View {
@@ -261,10 +272,10 @@ struct MapperView: View {
                 Spacer()
             }
 
-            if controller.selectedMappingID == microphone.id {
+            if let selectedMapping {
                 HStack {
-                    if microphone.shortcut != nil {
-                        Button("Clear mapping") { controller.clearShortcut(microphone) }
+                    if selectedMapping.shortcut != nil {
+                        Button("Clear mapping") { controller.clearShortcut(selectedMapping) }
                             .buttonStyle(.plain)
                             .foregroundStyle(.red)
                     }
@@ -281,21 +292,23 @@ struct MapperView: View {
     }
 
     private var instructionIcon: String {
+        if controller.learningMappingID != nil { return "dot.radiowaves.left.and.right" }
         if controller.recordingShortcutForID != nil { return "keyboard" }
-        if controller.confirmingMappingID != nil { return "mic.badge.plus" }
+        if controller.confirmingMappingID != nil { return "checkmark.circle" }
         if controller.message != nil { return "checkmark.circle.fill" }
         return "hand.tap"
     }
 
     private var instructionTitle: String {
+        if controller.learningMappingID != nil { return "Identify the Micro button" }
         if controller.recordingShortcutForID != nil { return "Record a shortcut" }
         if controller.confirmingMappingID != nil { return "Confirm on the Micro" }
         if controller.message != nil { return "Mapping updated" }
-        return "Click the microphone key"
+        return "Click a mappable key"
     }
 
     private var instructionText: String {
-        controller.message ?? "Then press a keyboard shortcut and press the physical Mic button to save."
+        controller.message ?? "Then press a keyboard shortcut and press the same physical button to save."
     }
 
     private var keySurface: some ShapeStyle {
