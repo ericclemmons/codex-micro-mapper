@@ -1,0 +1,25 @@
+README.md
+  s_0116336ebe006b::t_15e7bfcc1adc68 16,54,56
+Sources/Models.swift
+  s_0116336ebe006b::t_9561a2405d2c20 56-83,98
+Sources/Views.swift
+  s_0116336ebe006b::t_1b54f29b8cc075 7-8,118-121,125-126,217-221
+Tests/ModelTests.swift
+  s_0116336ebe006b::t_a21c3c5baf6efe 28-35,41-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "e92df23a56e4c6525c13a8ca4a729d1e96ef49b9",
+  "prompts": {},
+  "sessions": {
+    "s_0116336ebe006b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a00234-d650-7822-9534-68900f104413",
+        "model": "unknown"
+      },
+      "human_author": "Eric Clemmons <eclemmons@cloudflare.com>"
+    }
+  }
+}
