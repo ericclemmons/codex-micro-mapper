@@ -23,6 +23,24 @@ enum ModelTests {
         )
         precondition(raycastHyperSpace.displayName == "✦Space")
 
+        let legacyMappings = [ButtonMapping.microphone]
+        let migratedMappings = ButtonMapping.addingMissingDefaults(to: legacyMappings)
+        precondition(migratedMappings.count == 6)
+        precondition(migratedMappings.first == .microphone)
+        precondition(Set(migratedMappings.map(\.id)).count == 6)
+        precondition(migratedMappings.contains(.lightning))
+        precondition(migratedMappings.contains(.checkmark))
+        precondition(migratedMappings.contains(.xmark))
+        precondition(migratedMappings.contains(.arrow))
+        precondition(migratedMappings.contains(.codex))
+
+        var customizedCodex = ButtonMapping.codex
+        customizedCodex.actionID = "ACT11"
+        customizedCodex.shortcut = controlA
+        let currentMappings = [.microphone, customizedCodex]
+        let mergedMappings = ButtonMapping.addingMissingDefaults(to: currentMappings)
+        precondition(mergedMappings.first(where: { $0.id == customizedCodex.id }) == customizedCodex)
+
         print("Model tests passed")
     }
 }

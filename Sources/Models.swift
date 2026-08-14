@@ -53,12 +53,55 @@ struct ButtonMapping: Identifiable, Codable, Equatable {
     var actionID: String?
     var shortcut: ShortcutBinding?
 
+    static let lightning = ButtonMapping(
+        id: UUID(uuidString: "26CCEEC1-2773-4473-B74C-9D425809B6FA")!,
+        name: "Lightning",
+        actionID: nil,
+        shortcut: nil
+    )
+
+    static let checkmark = ButtonMapping(
+        id: UUID(uuidString: "E8A5E00B-88A5-4420-B750-1DAC36B6B4F9")!,
+        name: "Checkmark",
+        actionID: nil,
+        shortcut: nil
+    )
+
+    static let xmark = ButtonMapping(
+        id: UUID(uuidString: "FC87C70F-3888-450E-9695-664D0EF065DB")!,
+        name: "X",
+        actionID: nil,
+        shortcut: nil
+    )
+
+    static let arrow = ButtonMapping(
+        id: UUID(uuidString: "058127D1-1EAC-48E9-A1C8-1D7085C2BE2A")!,
+        name: "Arrow",
+        actionID: nil,
+        shortcut: nil
+    )
+
     static let microphone = ButtonMapping(
         id: UUID(uuidString: "51CBBD83-D03B-4CCB-AFB4-03055C12041E")!,
         name: "Microphone",
         actionID: "ACT10",
         shortcut: .hyperSpace
     )
+
+    static let codex = ButtonMapping(
+        id: UUID(uuidString: "9D096C90-A2E5-4CF5-BC23-8BF9FEC998AE")!,
+        name: "Codex",
+        actionID: nil,
+        shortcut: nil
+    )
+
+    static let defaults = [lightning, checkmark, xmark, arrow, microphone, codex]
+
+    static func addingMissingDefaults(to mappings: [ButtonMapping]) -> [ButtonMapping] {
+        mappings + defaults.filter { defaultMapping in
+            !mappings.contains { $0.id == defaultMapping.id }
+        }
+    }
 }
 
 struct HIDAction: Equatable {

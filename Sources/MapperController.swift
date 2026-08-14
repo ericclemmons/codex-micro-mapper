@@ -29,9 +29,9 @@ final class MapperController: ObservableObject {
            let saved = try? JSONDecoder().decode([ButtonMapping].self, from: data),
            !saved.isEmpty
         {
-            mappings = saved
+            mappings = ButtonMapping.addingMissingDefaults(to: saved)
         } else {
-            mappings = [.microphone]
+            mappings = ButtonMapping.defaults
         }
 
         listener.onConnectionChanged = { [weak self] connected in
