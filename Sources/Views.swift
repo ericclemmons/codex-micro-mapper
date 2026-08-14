@@ -4,12 +4,8 @@ import SwiftUI
 struct MapperView: View {
     @ObservedObject var controller: MapperController
 
-    private var microphone: ButtonMapping {
-        controller.mappings.first(where: { $0.id == ButtonMapping.microphone.id }) ?? .microphone
-    }
-
-    private var codex: ButtonMapping {
-        controller.mappings.first(where: { $0.id == ButtonMapping.codex.id }) ?? .codex
+    private func mapping(_ defaultMapping: ButtonMapping) -> ButtonMapping {
+        controller.mappings.first(where: { $0.id == defaultMapping.id }) ?? defaultMapping
     }
 
     private var selectedMapping: ButtonMapping? {
@@ -119,15 +115,15 @@ struct MapperView: View {
                     agentKey(5, color: .pink)
                 }
                 GridRow {
-                    lockedKey("bolt.fill")
-                    lockedKey("checkmark.circle")
-                    lockedKey("xmark.circle")
-                    lockedKey("arrow.up.right")
+                    mappingKey(mapping(.lightning), icon: "bolt.fill")
+                    mappingKey(mapping(.checkmark), icon: "checkmark.circle")
+                    mappingKey(mapping(.xmark), icon: "xmark.circle")
+                    mappingKey(mapping(.arrow), icon: "arrow.up.right")
                 }
                 GridRow {
                     statusLights
-                    mappingKey(microphone, icon: "mic.fill").gridCellColumns(2)
-                    mappingKey(codex, icon: "brain.head.profile")
+                    mappingKey(mapping(.microphone), icon: "mic.fill").gridCellColumns(2)
+                    mappingKey(mapping(.codex), icon: "brain.head.profile")
                 }
             }
 
@@ -192,16 +188,6 @@ struct MapperView: View {
         .blockedCursor()
     }
 
-    private func lockedKey(_ icon: String) -> some View {
-        Image(systemName: icon)
-            .font(.system(size: 20, weight: .medium))
-            .foregroundStyle(.black.opacity(0.76))
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(keySurface)
-            .help("Configure this key in Codex Desktop")
-            .blockedCursor()
-    }
-
     private var statusLights: some View {
         HStack(spacing: 4) {
             VStack(spacing: 4) {
@@ -228,7 +214,11 @@ struct MapperView: View {
                 Image(systemName: icon)
                     .font(.system(size: 21, weight: .medium))
                 Text(mappingLabel(mapping))
-                    .font(.system(size: mapping.id == codex.id ? 8 : 10, weight: .semibold, design: .rounded))
+                    .font(.system(
+                        size: mapping.id == ButtonMapping.microphone.id ? 10 : 8,
+                        weight: .semibold,
+                        design: .rounded
+                    ))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }

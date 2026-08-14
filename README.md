@@ -13,7 +13,7 @@ device.
 - Saves a mapping only after confirmation from the physical Micro button.
 - Clears a mapping back to pass-through.
 - Ships with the discovered Mic mapping: `ACT10` to `Hyper + Space`.
-- Lets you learn and map the bottom-right Codex key.
+- Lets you learn and map all six keys across the bottom two rows.
 - Treats the six illuminated agent keys as Codex-managed.
 - Can register itself to launch at login.
 
@@ -51,9 +51,9 @@ Use the buttons in the app to open the corresponding System Settings pages.
 You can also right-click the menu-bar icon for permission links, launch-at-login,
 and Quit.
 
-## Map the microphone or Codex key
+## Map a bottom key
 
-1. Click the microphone or bottom-right Codex key on the device visualization.
+1. Click any key in the bottom two rows of the device visualization.
 2. If prompted, press that physical Micro key so Mapper can identify it.
 3. Press the keyboard shortcut to record it.
 4. Press the same physical Micro key to save.
