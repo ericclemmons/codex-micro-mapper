@@ -1,0 +1,19 @@
+.github/workflows/prepare-release.yml
+  s_0116336ebe006b::t_6c531147095b43 9,31,37,53-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "390dd37e46be86258342ac5157cf821746e5fa25",
+  "prompts": {},
+  "sessions": {
+    "s_0116336ebe006b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a00234-d650-7822-9534-68900f104413",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Eric Clemmons <eclemmons@cloudflare.com>"
+    }
+  }
+}
