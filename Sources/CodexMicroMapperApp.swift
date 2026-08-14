@@ -12,10 +12,11 @@ struct CodexMicroMapperApp: App {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let controller = MapperController()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
+    private var outsideClickMonitor: Any?
     private var cancellables: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         popover.behavior = .transient
         popover.animates = true
+        popover.delegate = self
         popover.contentSize = NSSize(width: 440, height: 560)
         popover.contentViewController = NSHostingController(
             rootView: MapperView(controller: controller)
@@ -52,6 +54,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             controller.refreshPermissions()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+            monitorOutsideClicks()
+        }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        controller.cancelEditing()
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
+            self.outsideClickMonitor = nil
+        }
+    }
+
+    private func monitorOutsideClicks() {
+        guard outsideClickMonitor == nil else { return }
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.popover.performClose(nil)
+            }
         }
     }
 
