@@ -4,22 +4,39 @@ A small native macOS menu-bar app that maps vendor-specific Codex Micro button
 events to ordinary keyboard shortcuts without taking exclusive control of the
 device.
 
-## Current scope
+## T3 Code
+
+| Control | Does |
+|---|---|
+| Top 2 agent keys | Your top two pinned threads, in sidebar order |
+| Lower 4 agent keys | Your most recently opened threads |
+| Row of four, key 1 | Toggle the browser side panel (`⌘⇧J`) |
+| Key 2 | Toggle the terminal drawer (`⌘J`) |
+| Key 3 | Settle the thread (`⌘⇧S`) |
+| Key 4 | New thread (`⌘N`) |
+| Mic (hold) | Holds Option, for Hex dictation. Turn on Hex's YOLO mode to send on release |
+| Codex | Next thread that needs you, failed, finished or is working. Repeat to rotate |
+| Dial | Turn right: same as Codex. Turn left: back through those jumps. Press: command palette |
+| Joystick | Up and down: scroll. Left and right: back and forward (`⌘[`, `⌘]`) |
+
+Lights: orange needs you, red failed, green finished and unread, blue working,
+dim white idle. If another app is in front, the T3 Code shortcuts bring T3 Code
+forward instead of typing into that app.
+
+Thread state is polled read-only from `~/.t3/userdata/statev2.sqlite`. That
+schema is private to T3 Code and can change in any update. Only threads on this
+Mac are listed, and worker threads spawned by agents are skipped until you open
+them. `make t3-keys` prints what each agent key would open.
+
+Quit the ChatGPT app while using this. It drives the same lights and keys.
+
+## Mapper
 
 - Shows Codex Micro connection and permission status.
-- Uses an interactive device face instead of exposing internal HID identifiers.
 - Captures shortcuts without triggering global-hotkey apps while recording.
-- Recognizes Raycast's synthetic Hyper Key and displays it as `✦`.
 - Saves a mapping only after confirmation from the physical Micro button.
-- Clears a mapping back to pass-through.
-- Ships with the discovered Mic mapping: `ACT10` to `Hyper + Space`.
-- Lets you learn and map all six keys across the bottom two rows.
-- Treats the six illuminated agent keys as Codex-managed.
+- Lets you remap all six keys across the bottom two rows.
 - Can register itself to launch at login.
-
-Pass-through means Mapper does nothing; Codex still receives the original HID
-event. Before assigning a shortcut, set that key's native action to
-**Unassigned** in Codex to avoid both actions firing.
 
 ## Build and run
 
@@ -59,7 +76,7 @@ and Quit.
 4. Press the same physical Micro key to save.
 
 To remove a shortcut, click its key in the visualization and choose **Clear
-mapping**. The key then passes through without Mapper emitting a shortcut.
+mapping**. The Codex key then goes back to jumping to the next thread; other keys do nothing.
 
 ## Development
 

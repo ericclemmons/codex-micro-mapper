@@ -6,10 +6,10 @@ APP := $(BUILD)/$(APP_NAME).app
 CONTENTS := $(APP)/Contents
 MACOS := $(CONTENTS)/MacOS
 RESOURCES := $(CONTENTS)/Resources
-SOURCES := Sources/CodexMicroMapperApp.swift Sources/MapperController.swift Sources/HIDListener.swift Sources/ShortcutCapture.swift Sources/Models.swift Sources/Views.swift
+SOURCES := Sources/CodexMicroMapperApp.swift Sources/MapperController.swift Sources/HIDListener.swift Sources/ShortcutCapture.swift Sources/Models.swift Sources/T3.swift Sources/Views.swift
 SWIFTC := CLANG_MODULE_CACHE_PATH=$(abspath $(BUILD)/ModuleCache) swiftc -sdk $(SDK) -target arm64-apple-macosx13.0
 
-.PHONY: app release install test clean
+.PHONY: app release install test t3-keys clean
 
 app: $(BUILD)/app.stamp
 
@@ -17,7 +17,7 @@ $(BUILD)/app.stamp: $(SOURCES) Resources/Info.plist Resources/AppIcon.icns
 	mkdir -p "$(MACOS)" "$(RESOURCES)" "$(BUILD)/ModuleCache"
 	$(SWIFTC) -parse-as-library -O -o "$(MACOS)/$(APP_NAME)" $(SOURCES) \
 		-framework SwiftUI -framework AppKit -framework IOKit \
-		-framework ApplicationServices -framework ServiceManagement
+		-framework ApplicationServices -framework ServiceManagement -lsqlite3
 	cp Resources/Info.plist "$(CONTENTS)/Info.plist"
 	cp Resources/AppIcon.icns "$(RESOURCES)/AppIcon.icns"
 	codesign --force --deep --sign - "$(APP)"
@@ -33,10 +33,14 @@ release:
 	codesign --force --options runtime --timestamp --sign "$(CODESIGN_IDENTITY)" "$(APP)"
 	codesign --verify --deep --strict "$(APP)"
 
-test: Tests/ModelTests.swift Sources/Models.swift
+test: Tests/ModelTests.swift Sources/Models.swift Sources/T3.swift
 	mkdir -p "$(BUILD)/ModuleCache"
-	$(SWIFTC) -o "$(BUILD)/ModelTests" Tests/ModelTests.swift Sources/Models.swift
+	$(SWIFTC) -o "$(BUILD)/ModelTests" Tests/ModelTests.swift Sources/Models.swift Sources/T3.swift -lsqlite3
 	"$(BUILD)/ModelTests"
+
+# Prints which live T3 Code thread each agent key would open. No device needed.
+t3-keys: test
+	"$(BUILD)/ModelTests" --live
 
 install: app
 	mkdir -p "$(HOME)/Applications"

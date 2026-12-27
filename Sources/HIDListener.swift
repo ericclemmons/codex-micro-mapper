@@ -6,8 +6,9 @@ final class HIDListener {
     static let productID = 33632
 
     var onConnectionChanged: ((Bool) -> Void)?
-    var onAction: ((HIDAction) -> Void)?
+    var onInput: ((HIDInput) -> Void)?
 
+    private var decoder = HIDDecoder()
     private let manager: IOHIDManager
     private var reportBuffers: [IOHIDDevice: UnsafeMutablePointer<UInt8>] = [:]
 
@@ -57,11 +58,23 @@ final class HIDListener {
         reportBuffers.removeAll()
     }
 
+    func send(method: String, params: Any) {
+        guard let json = try? JSONSerialization.data(withJSONObject: ["m": method, "p": params]) else { return }
+        for device in reportBuffers.keys {
+            let transport = IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String
+            let bluetooth = transport?.hasPrefix("Bluetooth") == true
+            for report in HIDPayloadParser.frame(json, bluetooth: bluetooth) {
+                IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, 6, report, report.count)
+            }
+        }
+    }
+
     private func connected(_ device: IOHIDDevice) {
         guard reportBuffers[device] == nil else { return }
         let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
         buffer.initialize(repeating: 0, count: 64)
         reportBuffers[device] = buffer
+        decoder = HIDDecoder()
 
         let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDDeviceRegisterInputReportCallback(
@@ -72,9 +85,8 @@ final class HIDListener {
                 guard let context, reportID == 6 else { return }
                 let listener = Unmanaged<HIDListener>.fromOpaque(context).takeUnretainedValue()
                 let bytes = Array(UnsafeBufferPointer(start: report, count: reportLength))
-                guard let action = HIDPayloadParser.parse(report: bytes) else { return }
-                DispatchQueue.main.async {
-                    listener.onAction?(action)
+                for input in listener.decoder.feed(bytes) {
+                    DispatchQueue.main.async { listener.onInput?(input) }
                 }
             },
             context
