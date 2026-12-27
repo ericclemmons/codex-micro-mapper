@@ -20,9 +20,21 @@ final class MapperController: ObservableObject {
     @Published var message: String?
     @Published var launchAtLogin = false
 
+    @Published var agentThreads: [T3Thread?] = Array(repeating: nil, count: T3Slots.count)
+    private var allThreads: [T3Thread] = []
+    private var rotation = T3Rotation()
+    private var lastDialTurn = Date.distantPast
+    private var stick = StickTracker()
+    private var scrollSpeed = 0.0
+    private var scrollStarted = Date.distantPast
+    private var scrollTimer: Timer?
+    private var pollTimer: Timer?
+    private var pollCount = 0
+
     private let listener = HIDListener()
     private let shortcutCapture = ShortcutCapture()
-    private let mappingsKey = "buttonMappings.v1"
+    // v1 held the Codex Desktop layout. A new key gives every Mac the T3 Code one.
+    private let mappingsKey = "buttonMappings.v2"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: mappingsKey),
@@ -37,11 +49,19 @@ final class MapperController: ObservableObject {
         listener.onConnectionChanged = { [weak self] connected in
             Task { @MainActor in
                 self?.isConnected = connected
+                if !connected {
+                    self?.scroll(0)
+                    self?.stick = StickTracker()
+                }
+                self?.updateLights()
             }
         }
-        listener.onAction = { [weak self] action in
+        listener.onInput = { [weak self] input in
             Task { @MainActor in
-                self?.handle(action)
+                switch input {
+                case .key(let action): self?.handle(action)
+                case .stick(let angle, let distance): self?.handleStick(angle: angle, distance: distance)
+                }
             }
         }
         shortcutCapture.onShortcut = { [weak self] shortcut in
@@ -62,6 +82,121 @@ final class MapperController: ObservableObject {
         if #available(macOS 13.0, *) {
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+
+        pollT3()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.pollT3() }
+        }
+    }
+
+    private func pollT3() {
+        Task { [weak self] in
+            let threads = await Task.detached { T3Store.threads() }.value ?? []
+            guard let self else { return }
+            let slots = T3Slots.assign(threads, previous: self.agentThreads.map { $0?.id })
+            self.allThreads = threads
+            self.rotation.observe(threads)
+            self.pollCount += 1
+            let changed = slots != self.agentThreads
+            if changed { self.agentThreads = slots }
+            // The periodic resend restores the lights after the device sleeps.
+            if changed || self.pollCount % 15 == 0 { self.updateLights() }
+        }
+    }
+
+    private func updateLights() {
+        guard isConnected else { return }
+        listener.send(method: "v.oai.thstatus", params: agentThreads.enumerated().map { index, thread in
+            var light = thread?.status.light ?? ["c": 0, "b": 0, "e": 0, "s": 0]
+            light["id"] = index
+            return light
+        })
+    }
+
+    func openThread(_ thread: T3Thread) {
+        rotation.jumped(to: thread.id, all: allThreads)
+        T3Store.open(thread.id)
+    }
+
+    private func openNextWaitingThread() {
+        T3Store.open(rotation.forward(slots: agentThreads, all: allThreads)?.id)
+    }
+
+    private func openPreviousThread() {
+        if let thread = rotation.back(all: allThreads) { T3Store.open(thread.id) }
+    }
+
+    /// A quick twist sends many ticks. One thread per 0.2 s keeps it controllable.
+    private func turnDial(_ jump: () -> Void) {
+        guard Date().timeIntervalSince(lastDialTurn) > 0.2 else { return }
+        lastDialTurn = Date()
+        jump()
+    }
+
+    private func handleStick(angle: Double, distance: Double) {
+        guard selectedMappingID == nil, let event = stick.update(angle: angle, distance: distance) else { return }
+        switch event {
+        case .back: tapInT3(.back)
+        case .forward: tapInT3(.forward)
+        case .scroll(let speed): scroll(speed)
+        }
+    }
+
+    private func scroll(_ speed: Double) {
+        scrollSpeed = speed
+        scrollStarted = Date()
+        guard speed != 0 else {
+            scrollTimer?.invalidate()
+            scrollTimer = nil
+            return
+        }
+        guard scrollTimer == nil else { return }
+        guard T3Store.isFrontmost else { return T3Store.open() }
+        // Scrolls go to whatever is at the event's location. Leave it at the pointer
+        // when that is over T3 Code, so side panels scroll too.
+        var target: CGPoint?
+        if let frame = T3Store.windowFrame, let pointer = CGEvent(source: nil)?.location, !frame.contains(pointer) {
+            target = CGPoint(x: frame.midX, y: frame.midY)
+        }
+        scrollTimer = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.scrollTick(at: target) }
+        }
+    }
+
+    private func scrollTick(at target: CGPoint?) {
+        guard scrollTimer != nil else { return }
+        // Backstop for a lost release: nothing heard from the stick for a while.
+        if Date().timeIntervalSince(scrollStarted) > 8 { return scroll(0) }
+        let pixels = Int32((-30 * scrollSpeed * abs(scrollSpeed)).rounded())
+        guard pixels != 0, let event = CGEvent(
+            scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: pixels, wheel2: 0, wheel3: 0
+        ) else { return }
+        if let target { event.location = target }
+        event.post(tap: .cghidEventTap)
+    }
+
+    /// Agent keys and the dial are fixed; the bottom keys go through `mappings`.
+    private func handleT3(_ action: HIDAction) -> Bool {
+        guard action.id.hasPrefix("AG") || action.id.hasPrefix("ENC") else { return false }
+        guard action.pressed else { return true }
+        switch action.id {
+        case "ENC_CW": turnDial(openNextWaitingThread)
+        case "ENC_CC": turnDial(openPreviousThread)
+        case "ENC_CLK": tapInT3(.commandPalette)
+        default:
+            if let index = Int(action.id.dropFirst(2)), agentThreads.indices.contains(index),
+               let thread = agentThreads[index]
+            {
+                openThread(thread)
+            }
+        }
+        return true
+    }
+
+    private func tapInT3(_ shortcut: ShortcutBinding) {
+        guard T3Store.isFrontmost else { return T3Store.open() }
+        send(shortcut, pressed: true)
+        send(shortcut, pressed: false)
     }
 
     func beginMapping(_ mapping: ButtonMapping) {
@@ -113,7 +248,7 @@ final class MapperController: ObservableObject {
     func clearShortcut(_ mapping: ButtonMapping) {
         update(mapping.id) { $0.shortcut = nil }
         cancelEditing()
-        message = "Cleared. This button now passes through to Codex."
+        message = "Mapping cleared."
     }
 
     func addMapping() {
@@ -170,6 +305,8 @@ final class MapperController: ObservableObject {
     }
 
     private func handle(_ action: HIDAction) {
+        if handleT3(action) { return }
+
         if let mappingID = learningMappingID, action.pressed {
             for index in mappings.indices
             where mappings[index].id != mappingID && mappings[index].actionID == action.id
@@ -191,7 +328,10 @@ final class MapperController: ObservableObject {
            action.pressed,
            let shortcut = pendingShortcut
         {
-            update(mappingID) { $0.shortcut = shortcut }
+            update(mappingID) {
+                $0.shortcut = shortcut
+                $0.t3Only = nil
+            }
             cancelEditing()
             message = "Saved \(shortcut.displayName)."
             return
@@ -199,11 +339,17 @@ final class MapperController: ObservableObject {
 
         if selectedMappingID != nil { return }
 
-        guard let mapping = mappings.first(where: {
-            $0.actionID == action.id && $0.shortcut != nil
-        }), let shortcut = mapping.shortcut else { return }
+        guard let mapping = mappings.first(where: { $0.actionID == action.id }) else { return }
+        guard let shortcut = mapping.shortcut else {
+            if mapping.id == ButtonMapping.codex.id, action.pressed { openNextWaitingThread() }
+            return
+        }
 
-        send(shortcut, pressed: action.pressed)
+        if mapping.t3Only == true {
+            if action.pressed { tapInT3(shortcut) }
+        } else {
+            send(shortcut, pressed: action.pressed)
+        }
     }
 
     private func captured(_ shortcut: ShortcutBinding) {
@@ -221,7 +367,7 @@ final class MapperController: ObservableObject {
             virtualKey: CGKeyCode(shortcut.keyCode),
             keyDown: pressed
         ) else { return }
-        event.flags = CGEventFlags(rawValue: shortcut.modifiers)
+        event.flags = shortcut.flags(pressed: pressed)
         event.post(tap: .cghidEventTap)
     }
 

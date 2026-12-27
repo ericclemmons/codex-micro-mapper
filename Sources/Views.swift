@@ -104,21 +104,21 @@ struct MapperView: View {
             Grid(horizontalSpacing: 7, verticalSpacing: 7) {
                 GridRow {
                     knob
-                    agentKey(0, color: .mint)
-                    agentKey(1, color: .orange)
+                    agentKey(0)
+                    agentKey(1)
                     analogStick
                 }
                 GridRow {
-                    agentKey(2, color: .cyan)
-                    agentKey(3, color: .blue)
-                    agentKey(4, color: .indigo)
-                    agentKey(5, color: .pink)
+                    agentKey(2)
+                    agentKey(3)
+                    agentKey(4)
+                    agentKey(5)
                 }
                 GridRow {
-                    mappingKey(mapping(.lightning), icon: "bolt.fill")
-                    mappingKey(mapping(.checkmark), icon: "checkmark.circle")
-                    mappingKey(mapping(.xmark), icon: "xmark.circle")
-                    mappingKey(mapping(.arrow), icon: "arrow.up.right")
+                    mappingKey(mapping(.browser), icon: "globe")
+                    mappingKey(mapping(.terminal), icon: "terminal")
+                    mappingKey(mapping(.settle), icon: "paintbrush")
+                    mappingKey(mapping(.newThread), icon: "square.and.pencil")
                 }
                 GridRow {
                     statusLights
@@ -158,7 +158,7 @@ struct MapperView: View {
                 .padding(9)
         }
         .frame(height: 58)
-        .help("Configure the knob in Codex Desktop")
+        .help("Turn: next waiting thread, or back to the previous one. Press: command palette")
         .blockedCursor()
     }
 
@@ -169,23 +169,41 @@ struct MapperView: View {
             Image(systemName: "xmark").foregroundStyle(.gray.opacity(0.6))
         }
         .frame(height: 58)
-        .help("Configure the analog stick in Codex Desktop")
+        .help("Up and down: scroll. Left and right: back and forward")
         .blockedCursor()
     }
 
-    private func agentKey(_ index: Int, color: Color) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(color.opacity(0.62).gradient)
-                .shadow(color: color.opacity(0.75), radius: 9)
-            RoundedRectangle(cornerRadius: 9)
-                .stroke(.white.opacity(0.8), lineWidth: 2)
-                .padding(4)
-            Circle().fill(.gray.opacity(0.72)).frame(width: 14, height: 14)
+    private func agentKey(_ index: Int) -> some View {
+        let thread = controller.agentThreads[index]
+        let color = agentColor(thread?.status)
+        return Button {
+            if let thread { controller.openThread(thread) }
+        } label: {
+            Text(thread?.title ?? "—")
+                .font(.system(size: 8, weight: .semibold, design: .rounded))
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .foregroundStyle(.black.opacity(0.8))
+                .padding(6)
+                .frame(maxWidth: .infinity, minHeight: 58, maxHeight: 58)
+                .background(color.opacity(0.55).gradient, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.8), lineWidth: 2))
+                .shadow(color: color.opacity(0.75), radius: thread?.status == .idle ? 0 : 7)
         }
-        .frame(height: 58)
-        .help("Agent key \(index + 1) is managed by Codex Desktop")
-        .blockedCursor()
+        .buttonStyle(.plain)
+        .pointingCursor()
+        .help(thread.map { "\($0.title) (\($0.status.rawValue))" } ?? "No thread")
+    }
+
+    private func agentColor(_ status: T3Status?) -> Color {
+        switch status {
+        case .needsYou: return .orange
+        case .failed: return .red
+        case .unread: return .green
+        case .working: return .blue
+        case .idle: return .white
+        case nil: return .gray
+        }
     }
 
     private var statusLights: some View {
@@ -243,7 +261,11 @@ struct MapperView: View {
         if controller.learningMappingID == mapping.id { return "PRESS \(mapping.name.uppercased())" }
         if controller.recordingShortcutForID == mapping.id { return "PRESS SHORTCUT" }
         if controller.confirmingMappingID == mapping.id { return "PRESS \(mapping.name.uppercased()) TO SAVE" }
-        return mapping.shortcut?.displayName ?? "PASS-THROUGH"
+        if let shortcut = mapping.shortcut {
+            return mapping.t3Only == true
+                ? "\(mapping.name.uppercased()) \(shortcut.displayName)" : shortcut.displayName
+        }
+        return mapping.id == ButtonMapping.codex.id ? "NEXT THREAD" : "PASS-THROUGH"
     }
 
     private var instructionCard: some View {
