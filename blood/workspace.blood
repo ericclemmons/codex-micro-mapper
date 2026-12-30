@@ -1,0 +1,2 @@
+/// Codex Micro Mapper in Blood: `micro` decides, `app` listens to the Mac and does what `micro` says.
+Workspace { members: ["micro", "app"], toolchain: "0.0.26" }

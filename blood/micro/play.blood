@@ -1,0 +1,25 @@
+/// Plays a story on the Mapper itself: this is how ../../domain checks the real code.
+namespace micro
+
+@derive(std.Json) pub struct Step { pub now: Now, pub heard: Heard }
+
+@derive(std.Json)
+pub struct Seen {
+    pub did: Vec<Do>
+    pub keys: Vec<Option<str>>
+    pub buttons: Vec<Button>
+    pub editing: Editing
+}
+
+/// One line is one story, a list of `Step`s. The answer is a list of `Seen`, one per step.
+pub fn play(line: str) -> str fails { std.json.Bad } {
+    let m = Mapper.new(default_buttons())
+    let seen: Vec<Seen> = []
+    for step in std.json.decode<Vec<Step>>(line)? {
+        let did = m.hear(step.now, step.heard.clone())
+        let keys: Vec<Option<str>> = []
+        for k in m.keys { keys.push(match k { .Some(t) => .Some(t.id.clone()), .None => .None }) }
+        seen.push(Seen { did, keys, buttons: m.buttons.clone(), editing: m.editing.clone() })
+    }
+    std.json.encode(seen)
+}

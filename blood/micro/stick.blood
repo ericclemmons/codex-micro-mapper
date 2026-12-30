@@ -1,0 +1,33 @@
+/// The joystick. The first push picks an axis and keeps it until release, so a sloppy scroll
+/// can't flick you out of the thread.
+namespace micro
+
+@derive(Copy, Eq, Show)
+pub enum Push { Nothing, Scroll { speed: f64 }, Rest, Back, Forward }
+
+@derive(Copy, Eq, Show)
+pub enum Stick { Idle, Scrolling, Flicked }
+
+/// `angle` goes clockwise from right: 0.25 is down, 0.5 left, 0.75 up. `distance` is 0 to 1.
+pub fn Stick.moved(mut s: Stick, angle: f64, distance: f64) -> Push {
+    let x = std.f64.cos(angle * 2.0 * std.f64.PI) * distance
+    let y = std.f64.sin(angle * 2.0 * std.f64.PI) * distance
+    if distance < 0.2 {
+        let was = s
+        s = .Idle
+        return if was is .Scrolling { .Rest } else { .Nothing }
+    }
+    match s {
+        .Scrolling => .Scroll(y)
+        .Flicked => .Nothing
+        .Idle => {
+            if distance < 0.5 { return .Nothing }
+            if y.abs() >= x.abs() {
+                s = .Scrolling
+                return .Scroll(y)
+            }
+            s = .Flicked
+            if x > 0.0 { .Forward } else { .Back }
+        }
+    }
+}

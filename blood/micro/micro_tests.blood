@@ -1,0 +1,88 @@
+/// What isn't a decision: bytes, names and geometry. The decisions are played from ../../domain.
+namespace micro
+
+priv fn bytes(text: str) -> Vec<u8> { std.bytes.of_str(text) }
+
+priv fn said(json: str, bluetooth: bool, mut d: Decoder) -> Vec<Heard> {
+    let all: Vec<Heard> = []
+    for report in frame_message(json, bluetooth) { for h in d.feed(report) { all.push(h.clone()) } }
+    all
+}
+
+test "a key's press and release, with rubbish after the message" {
+    let d = Decoder.new()
+    let press: Vec<u8> = [6, 2, 45]
+    for b in bytes("{\"m\":\"v.oai.hid\",\"p\":{\"k\":\"ACT10\",\"act\":1}}\r\n") { press.push(b) }
+    press.push(0x7d)
+    assert d.feed(press) == [Heard.Key { id: "ACT10", down: true }]
+    assert said("{\"m\":\"v.oai.hid\",\"p\":{\"k\":\"ACT10\",\"act\":0}}", true, mut d) == [Heard.Key { id: "ACT10", down: false }]
+    assert said("{\"m\":\"other\",\"p\":{\"k\":\"ACT10\",\"act\":1}}", true, mut d).is_empty()
+    assert said("{\"m\":\"v.oai.hid\",\"p\":{\"k\":\"AG03\",\"act\":1,\"ag\":3}}", false, mut d) == [Heard.Key { id: "AG03", down: true }]
+    assert said("{\"m\":\"v.oai.hid\",\"p\":{\"k\":\"ENC_CW\",\"act\":2}}", false, mut d) == [Heard.Key { id: "ENC_CW", down: true }]
+}
+
+test "a stick message longer than one report arrives in two pieces" {
+    for bluetooth in [true, false] {
+        let d = Decoder.new()
+        assert said("{\"m\":\"v.oai.rad\",\"p\":{\"a\":0.7512345678901234,\"d\":0.98765432109876}}", bluetooth, mut d) == [Heard.Stick { angle: 0.7512345678901234, distance: 0.98765432109876 }]
+        assert said("{\"m\":\"v.oai.rad\",\"p\":{\"a\":0,\"d\":0}}", bluetooth, mut d) == [Heard.Stick { angle: 0.0, distance: 0.0 }]
+    }
+}
+
+test "rubbish never stops the messages after it" {
+    let d = Decoder.new()
+    assert d.feed(bytes("{{{\r\n\r\n}{\r\n")).is_empty()
+    let none: Vec<u8> = []
+    assert d.feed(none).is_empty() && d.feed([6, 2]).is_empty() && d.feed([2, 255, 1]).is_empty()
+    assert said("{\"m\":1}", false, mut d).is_empty()
+    assert said("{\"m\":\"v.oai.rad\",\"p\":{\"a\":0,\"d\":1}}", false, mut d).len() == 1
+}
+
+test "reports are 63 bytes over USB and 64 over Bluetooth" {
+    let long = ""
+    for _ in 0..70 { long.push("A") }
+    let usb = frame_message(long, false)
+    assert usb.len() == 2 && usb[0].len() == 63 && usb[1].len() == 63 && usb[0][0] == 2 && usb[0][1] == 61 && usb[1][1] == 11
+    let ble = frame_message(long, true)
+    assert ble.len() == 2 && ble[0].len() == 64 && ble[0][0] == 6 && ble[0][1] == 2 && ble[0][2] == 61
+}
+
+test "lights speak the Micro's words" {
+    assert lights_message([light(.Some(.NeedsYou), 0), light(.None, 1)]) == "{\"m\":\"v.oai.thstatus\",\"p\":[{\"id\":0,\"c\":16742912,\"b\":1.0,\"e\":6,\"s\":0.5},{\"id\":1,\"c\":0,\"b\":0.0,\"e\":0,\"s\":0.0}]}"
+}
+
+test "shortcut names and flags" {
+    assert Shortcut { code: 49, mods: HYPER }.name() == "✦Space"
+    assert Shortcut { code: 0, mods: CONTROL }.name() == "⌃A"
+    assert HOLD_OPTION.name() == "HOLD ⌥"
+    assert HOLD_OPTION.flags(true) & OPTION != 0 && HOLD_OPTION.flags(false) == 0
+    assert PALETTE.flags(false) == COMMAND
+}
+
+test "a key nobody had saved yet gets its default, the others stay" {
+    let mine = default_buttons()[5].clone()
+    mine.control = .Some("ACT11")
+    mine.shortcut = .Some(PALETTE)
+    let all = with_missing([mine.clone()])
+    assert all.len() == 6 && all[0] == mine
+    let same = std.json.decode<Vec<Button>>(std.json.encode(all))?
+    assert same == all
+}
+
+test "the first push picks the axis" {
+    let s = Stick.Idle
+    assert s.moved(0.0, 0.3) == Push.Nothing
+    assert s.moved(0.0, 0.8) == Push.Forward
+    assert s.moved(0.5, 1.0) == Push.Nothing
+    assert s.moved(0.0, 0.0) == Push.Nothing
+    assert s.moved(0.5, 0.8) == Push.Back
+    assert s.moved(0.0, 0.0) == Push.Nothing
+    assert s.moved(0.75, 1.0) is .Scroll { speed } && speed < -0.99
+    assert s.moved(0.0, 1.0) is .Scroll { .. }
+    assert s.moved(0.0, 0.0) == Push.Rest
+}
+
+test "a story in, what the Mapper did out" {
+    let said = play("[{\"now\":{\"ms\":5,\"t3_in_front\":false},\"heard\":{\"Key\":{\"id\":\"ACT10\",\"down\":true}}},{\"now\":{\"ms\":6,\"t3_in_front\":false},\"heard\":\"Cancel\"}]")?
+    assert said.contains("\"did\":[{\"Type\":{\"shortcut\":{\"code\":58,\"mods\":524288},\"down\":true}}]")
+}

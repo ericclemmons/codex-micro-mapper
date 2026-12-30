@@ -1,0 +1,6 @@
+/// Everything the Mapper decides, with no way to touch the Mac. ../../domain says how it must behave.
+Package {
+    name: "micro"
+    src: "."
+    caps: []
+}

@@ -1,0 +1,134 @@
+/// macOS calls these functions. They only write down what happened; `main` reads it on its next turn.
+namespace app
+
+pub enum Note {
+    Heard { what: micro.Heard }
+    /// Something in the window, the menu or the menu bar. `event` says which mouse button.
+    Clicked { tag: i64, event: u64 }
+    ClickedElsewhere
+    WindowClosed
+}
+
+pub struct Device { hid: Obj, buffer: u64, bluetooth: bool }
+
+pub struct Inbox {
+    pub notes: Vec<Note>
+    pub devices: Vec<Device>
+    pub decoder: micro.Decoder
+    pub tap: Option<Obj>
+    /// Raycast's Hyper Key shows up as a held F20.
+    pub hyper: bool
+}
+
+pub fn Inbox.new() -> Inbox { Inbox { notes: [], devices: [], decoder: micro.Decoder.new(), tap: .None, hyper: false } }
+
+/// Ends the wait in `main`'s `next_event`: a Core Foundation callback alone doesn't.
+priv fn wake() needs { Mac } {
+    let none = Mac.other_event(class(c"NSEvent"), 15, move Point { x: 0.0, y: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0)
+    Mac.post_event(Mac.app(class(c"NSApplication")), none, false)
+}
+
+priv fn note(inbox: u64, move what: Note) needs { Mac } {
+    let _ = std.hot.try_with_box_mut(inbox) { mut i: Inbox => i.notes.push(what.clone()) }
+    wake()
+}
+
+@c_fn("mapper_action")
+pub fn on_action(me: Obj, _cmd: Sel, sender: Option<Obj>) {
+    provide { std.Unsafe } { provide { Mac } {
+        let event: u64 = match Mac.current_event(Mac.app(class(c"NSApplication"))) { .Some(e) => Mac.event_type(e), .None => 0 }
+        let .Some(sender) = sender else { return }
+        note(Mac.extra(me).read(), .Clicked { tag: Mac.tag(sender), event })
+    } }
+}
+
+@c_fn("mapper_closed")
+pub fn on_closed(me: Obj, _cmd: Sel, _sender: Option<Obj>) {
+    provide { std.Unsafe } { provide { Mac } { note(Mac.extra(me).read(), .WindowClosed) } }
+}
+
+@c_fn("mapper_found")
+pub fn on_found(inbox: u64, _result: i32, _sender: u64, device: Obj) {
+    provide { std.Unsafe } { provide { Mac } {
+        let known = std.hot.try_with_box(inbox) { i: Inbox => i.devices.any { d => d.hid.raw == device.raw } } ?? true
+        if known { return }
+        let buffer = Mac.calloc(1, 64)
+        let bluetooth = text_of(Mac.hid_property(device, ns("Transport"))).starts_with("Bluetooth")
+        let _ = std.hot.try_with_box_mut(inbox) { mut i: Inbox =>
+            i.devices.push(Device { hid: device, buffer: buffer.raw(), bluetooth })
+            i.decoder = micro.Decoder.new()
+        }
+        Mac.hid_on_report(device, buffer, 64, Mac.report_fn(), inbox)
+        note(inbox, .Heard(.Connected(true)))
+    } }
+}
+
+@c_fn("mapper_lost")
+pub fn on_lost(inbox: u64, _result: i32, _sender: u64, device: Obj) {
+    provide { std.Unsafe } { provide { Mac } {
+        let left = std.hot.try_with_box_mut(inbox) { mut i: Inbox =>
+            for d in i.devices { if d.hid.raw == device.raw { Mac.free(std.ffi.MutPtr.from_raw<u8>(d.buffer)) } }
+            i.devices.retain { d => d.hid.raw != device.raw }
+            i.devices.len()
+        } ?? 0
+        note(inbox, .Heard(.Connected(left > 0)))
+    } }
+}
+
+@c_fn("mapper_report")
+pub fn on_report(inbox: u64, _result: i32, _sender: u64, _kind: u32, id: u32, report: std.ffi.Ptr<u8>, len: i64) {
+    if id != 6 || len <= 0 { return }
+    provide { std.Unsafe } { provide { Mac } {
+        let bytes: Vec<u8> = []
+        for i in 0..len.to_u64() { bytes.push(report.read_at(i)) }
+        received(inbox, bytes)
+    } }
+}
+
+pub fn received(inbox: u64, report: [u8]) needs { Mac } {
+    let _ = std.hot.try_with_box_mut(inbox) { mut i: Inbox =>
+        for h in i.decoder.feed(report) { i.notes.push(.Heard(h.clone())) }
+    }
+    wake()
+}
+
+const KEY_DOWN: u32 = 10
+const TAP_OFF_SLOW: u32 = 0xFFFF_FFFE
+const TAP_OFF_USER: u32 = 0xFFFF_FFFF
+
+/// Every key press on the Mac, while a shortcut is being recorded. `.None` swallows it, so that
+/// Raycast and the like never see it.
+@c_fn("mapper_tapped")
+pub fn on_tapped(_proxy: u64, kind: u32, event: Obj, inbox: u64) -> Option<Obj> {
+    provide { std.Unsafe } { provide { Mac } {
+        let tap = std.hot.try_with_box(inbox) { i: Inbox => i.tap } ?? .None
+        let .Some(tap) = tap else { return .Some(event) }
+        if kind == TAP_OFF_SLOW || kind == TAP_OFF_USER {
+            Mac.enable_tap(tap, true)
+            return .Some(event)
+        }
+        if kind != KEY_DOWN { return .None }
+        let code = Mac.event_field(event, 9).to_u32()
+        let flags = Mac.event_flags(event)
+        let _ = std.hot.try_with_box_mut(inbox) { mut i: Inbox =>
+            if code == 53 { i.notes.push(.Heard(.Cancel)) }
+            else if code == 90 { i.hyper = true }
+            else { i.notes.push(.Heard(.Recorded(micro.Shortcut { code, mods: if i.hyper { micro.HYPER } else { flags } }))) }
+        }
+        wake()
+        .None
+    } }
+}
+
+/// The hand over keys that do something, the crossed circle over the ones that don't.
+@c_fn("mapper_cursor")
+pub fn on_cursor(me: Obj, _cmd: Sel, _none: Option<Obj>) {
+    provide { std.Unsafe } { provide { Mac } {
+        let cursor = if Mac.is_enabled(me) { Mac.hand(class(c"NSCursor")) } else { Mac.forbidden(class(c"NSCursor")) }
+        Mac.add_cursor(me, move Mac.bounds(me), cursor)
+    } }
+}
+
+pub fn clicked_elsewhere(inbox: u64) {
+    let _ = std.hot.try_with_box_mut(inbox) { mut i: Inbox => i.notes.push(.ClickedElsewhere) }
+}

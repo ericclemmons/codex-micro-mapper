@@ -1,0 +1,21 @@
+{
+  "name": "codex-micro-mapper-domain",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prove": "node model/micro/prove.ts",
+    "scenes": "node model/micro/scenes.ts",
+    "orders": "node model/micro/orders.ts",
+    "check": "tsc -p ."
+  },
+  "dependencies": {
+    "@alchemy.run/domain": "https://pkg.alchemy.run/@alchemy.run/domain/06c177d",
+    "alchemy": "https://pkg.alchemy.run/alchemy/06c177d",
+    "effect": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@effect/vitest": "4.2.1",
+    "vitest": "^5.0.4",
+    "typescript": "7.1.1-rc",
+    "@types/node": "^26.6.3"
+  }
+}

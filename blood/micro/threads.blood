@@ -1,0 +1,165 @@
+/// T3 Code's threads: which key shows which one, and where the Codex key and the dial go next.
+namespace micro
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Status { NeedsYou, Failed, Unread, Working, Idle }
+
+/// Lower goes first.
+pub fn Status.urgency(s: Status) -> u64 {
+    match s { .NeedsYou => 0, .Failed => 1, .Unread => 2, .Working => 3, .Idle => 4 }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct Thread {
+    pub id: str
+    pub title: str
+    /// Its place in the sidebar's Pinned section.
+    pub pin: Option<str>
+    pub status: Status
+    /// When it was last open, as an ISO time.
+    pub visited: str
+}
+
+pub const PINNED: u64 = 2
+pub const AGENT_KEYS: u64 = 6
+
+pub fn find(threads: Vec<Thread>, id: str) -> Option<Thread> {
+    for t in threads { if t.id == id { return .Some(t.clone()) } }
+    .None
+}
+
+/// The thread that is open in T3 Code: the one visited last.
+pub fn open_one(threads: Vec<Thread>) -> Option<str> {
+    let at: Option<u64> = .None
+    for i in 0..threads.len() {
+        let later = match at { .Some(best) => threads[i].visited > threads[best].visited, .None => true }
+        if later { at = .Some(i) }
+    }
+    match at { .Some(i) => .Some(threads[i].id.clone()), .None => .None }
+}
+
+/// Keys 0 and 1 mirror the sidebar's top two pins. The other four hold the threads visited last,
+/// and a thread keeps its key while it is one of them, so keys never move under a finger.
+pub fn assign(threads: Vec<Thread>, before: Vec<Option<Thread>>) -> Vec<Option<Thread>> {
+    let pinned = [t.clone() for t in threads if t.pin.is_some()]
+    pinned.sort_by { a, b => match (a.pin ?? "").cmp(b.pin ?? "") { .Equal => a.id.cmp(b.id), order => order } }
+    let recent = [t.clone() for t in threads if t.pin.is_none()]
+    recent.sort_by { a, b => b.visited.cmp(a.visited) }
+    if recent.len() > AGENT_KEYS - PINNED { recent.truncate(AGENT_KEYS - PINNED) }
+
+    let keys: Vec<Option<Thread>> = []
+    for i in 0..PINNED { keys.push(pinned.get_cloned(i)) }
+    for i in PINNED..AGENT_KEYS {
+        let kept: Option<Thread> = .None
+        if i < before.len() { if before[i] is .Some(was) { kept = find(recent, was.id) } }
+        keys.push(move kept)
+    }
+    for t in recent {
+        let has = false
+        for i in PINNED..AGENT_KEYS { if keys[i] is .Some(k) && k.id == t.id { has = true } }
+        if has { continue }
+        for i in PINNED..AGENT_KEYS {
+            if keys[i].is_none() {
+                keys[i] = .Some(t.clone())
+                break
+            }
+        }
+    }
+    keys
+}
+
+/// Where the Codex key and the dial have been. New work comes first, most urgent first; after that
+/// it goes around, the one jumped to longest ago first.
+pub struct Rotation {
+    priv jumps: Map<str, u64>
+    priv statuses: Map<str, Status>
+    priv counter: u64
+    priv last: Option<str>
+    priv history: Vec<str>
+    priv position: u64
+}
+
+pub fn Rotation.new() -> Rotation {
+    Rotation { jumps: Map.new(), statuses: Map.new(), counter: 0, last: .None, history: [], position: 0 }
+}
+
+/// A thread whose status changed counts as new again.
+pub fn Rotation.observe(mut r: Rotation, threads: Vec<Thread>) {
+    let now: Map<str, Status> = Map.new()
+    for t in threads {
+        if r.statuses.get_cloned(t.id) != Option.Some(t.status) { let _ = r.jumps.remove(t.id) }
+        now.insert(t.id.clone(), t.status)
+    }
+    r.statuses = move now
+}
+
+priv fn mark(mut r: Rotation, id: str) {
+    r.counter += 1
+    r.jumps.insert(id.clone(), r.counter)
+    r.last = .Some(id.clone())
+}
+
+/// Remembers a jump, and forgets whatever the dial had stepped back over.
+pub fn Rotation.jumped(mut r: Rotation, id: str, all: Vec<Thread>) {
+    if r.history.is_empty() { if open_one(all) is .Some(open) { r.history.push(open.clone()) } }
+    if r.history.len() > r.position + 1 { r.history.truncate(r.position + 1) }
+    if r.history.len() > 50 { r.history = r.history.slice(r.history.len() - 50, r.history.len()) }
+    let same = r.history.len() > 0 && r.history[r.history.len() - 1] == id
+    if !same { r.history.push(id.clone()) }
+    r.position = r.history.len() - 1
+    mark(mut r, id)
+}
+
+/// Goes back over what the dial undid, or else on to the next thread that waits.
+pub fn Rotation.forward(mut r: Rotation, keys: Vec<Option<Thread>>, all: Vec<Thread>) -> Option<str> {
+    while r.position + 1 < r.history.len() {
+        r.position += 1
+        let id = r.history[r.position].clone()
+        if find(all, id).is_some() {
+            mark(mut r, id)
+            return .Some(id)
+        }
+    }
+    let .Some(id) = r.next(keys, all) else { return .None }
+    r.jumped(id, all)
+    .Some(id)
+}
+
+pub fn Rotation.back(mut r: Rotation, all: Vec<Thread>) -> Option<str> {
+    while r.position > 0 {
+        r.position -= 1
+        let id = r.history[r.position].clone()
+        if find(all, id).is_some() {
+            mark(mut r, id)
+            return .Some(id)
+        }
+    }
+    .None
+}
+
+/// Looks at the six keys, and at any other thread that asks you something.
+pub fn Rotation.next(r: Rotation, keys: Vec<Option<Thread>>, all: Vec<Thread>) -> Option<str> {
+    let waiting: Vec<Thread> = []
+    for key in keys { if key is .Some(t) && t.status != Status.Idle { waiting.push(t.clone()) } }
+    for t in all {
+        let on_key = false
+        for key in keys { if key is .Some(k) && k.id == t.id { on_key = true } }
+        if t.status == Status.NeedsYou && !on_key { waiting.push(t.clone()) }
+    }
+    let open = open_one(all)
+    let elsewhere = [t.clone() for t in waiting if Option.Some(t.id.clone()) != r.last && Option.Some(t.id.clone()) != open]
+    if !elsewhere.is_empty() { waiting = move elsewhere }
+    let best: Option<u64> = .None
+    for i in 0..waiting.len() {
+        let mine = (r.jumps.get_cloned(waiting[i].id) ?? 0, waiting[i].status.urgency())
+        let sooner = match best {
+            .Some(b) => {
+                let theirs = (r.jumps.get_cloned(waiting[b].id) ?? 0, waiting[b].status.urgency())
+                mine.0 < theirs.0 || (mine.0 == theirs.0 && mine.1 < theirs.1)
+            }
+            .None => true
+        }
+        if sooner { best = .Some(i) }
+    }
+    match best { .Some(i) => .Some(waiting[i].id.clone()), .None => .None }
+}

@@ -1,0 +1,81 @@
+/// The Micro's own language: JSON messages that end in CRLF, cut into 64-byte HID reports.
+namespace micro
+
+/// Puts reports together again. Long messages span several.
+pub struct Decoder { priv waiting: Vec<u8> }
+
+pub fn Decoder.new() -> Decoder { Decoder { waiting: [] } }
+
+pub fn Decoder.feed(mut d: Decoder, report: [u8]) -> Vec<Heard> {
+    let at: u64 = 0
+    let end = report.len()
+    if at < end && report[at] == 6 { at += 1 }
+    if at + 1 < end && report[at] == 2 {
+        end = std.num.min(end, at + 2 + report[at + 1].to_u64())
+        at += 2
+    }
+    for i in at..end { d.waiting.push(report[i]) }
+
+    let heard: Vec<Heard> = []
+    let from: u64 = 0
+    let i: u64 = 0
+    while i + 1 < d.waiting.len() {
+        if d.waiting[i] == '\r' && d.waiting[i + 1] == '\n' {
+            if parse(d.waiting.view_of()[from..i]) is .Some(h) { heard.push(h.clone()) }
+            from = i + 2
+            i += 1
+        }
+        i += 1
+    }
+    if from > 0 { d.waiting = d.waiting.slice(from, d.waiting.len()) }
+    if d.waiting.len() > 4096 { d.waiting.clear() }
+    heard
+}
+
+pub fn parse(message: [u8]) -> Option<Heard> {
+    for i in 0..message.len() {
+        if message[i] == '{' { return (try read(message[i..message.len()])).ok() ?? .None }
+    }
+    .None
+}
+
+priv fn read(json: [u8]) -> Option<Heard> fails { std.json.Bad } {
+    let c = std.json.Cursor.new(json)
+    let method = c.field("m")?.as_str()?
+    let p = c.field("p")?
+    if method == "v.oai.rad" {
+        return .Some(.Stick { angle: p.field("a")?.as_f64()?, distance: p.field("d")?.as_f64()? })
+    }
+    if method != "v.oai.hid" { return .None }
+    let id = p.field("k")?.as_str()?
+    if !id.starts_with("ACT") && !id.starts_with("AG") && !id.starts_with("ENC") { return .None }
+    let act = p.field("act")?.as_i64()?
+    // The dial's ticks have no release, and any number.
+    let tick = id == "ENC_CW" || id == "ENC_CC"
+    .Some(.Key { id, down: tick || act == 1 })
+}
+
+pub fn lights_message(all: Vec<Light>) -> str {
+    "{\"m\":\"v.oai.thstatus\",\"p\":${std.json.encode(all)}}"
+}
+
+/// Cuts a message into reports of 61 bytes each. Over Bluetooth a report starts with its number and
+/// over USB it must not: the Micro silently drops the wrong kind.
+pub fn frame_message(json: str, bluetooth: bool) -> Vec<Vec<u8>> {
+    let bytes = std.bytes.of_str(json)
+    bytes.push('\r')
+    bytes.push('\n')
+    let size: u64 = if bluetooth { 64 } else { 63 }
+    let reports: Vec<Vec<u8>> = []
+    let at: u64 = 0
+    while at < bytes.len() {
+        let end = std.num.min(at + 61, bytes.len())
+        let report: Vec<u8> = if bluetooth { [6, 2] } else { [2] }
+        report.push((end - at).to_u8())
+        for i in at..end { report.push(bytes[i]) }
+        while report.len() < size { report.push(0) }
+        reports.push(move report)
+        at = end
+    }
+    reports
+}

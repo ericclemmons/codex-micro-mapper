@@ -1,0 +1,61 @@
+/// The Micro itself, over USB or Bluetooth. It is shared: other apps keep hearing it too.
+namespace app
+
+const VENDOR: i64 = 12346
+const PRODUCT: i64 = 33632
+
+/// Starts listening. False means macOS wants Input Monitoring first.
+pub fn listen(inbox: u64, vendor: i64, product: i64) -> bool needs { Mac } {
+    let manager = Mac.hid_manager(.None, 0)
+    let which = Mac.dictionary(class(c"NSMutableDictionary"))
+    Mac.put(which, Mac.number(class(c"NSNumber"), vendor), ns("VendorID"))
+    Mac.put(which, Mac.number(class(c"NSNumber"), product), ns("ProductID"))
+    Mac.hid_match(manager, which)
+    Mac.hid_on_device(manager, Mac.found_fn(), inbox)
+    Mac.hid_on_removal(manager, Mac.lost_fn(), inbox)
+    Mac.hid_schedule(manager, Mac.main_loop(), default_mode())
+    Mac.hid_open(manager, 0) == 0
+}
+
+pub fn send_lights(inbox: u64, all: Vec<micro.Light>) needs { Mac } {
+    let message = micro.lights_message(all)
+    let _ = std.hot.try_with_box(inbox) { i: Inbox =>
+        for d in i.devices {
+            for report in micro.frame_message(message, d.bluetooth) {
+                let _ = Mac.hid_send(d.hid, 1, 6, report, report.len().to_i64())
+            }
+        }
+    }
+}
+
+/// Swallows the keyboard until `stop_recording`, and writes the next shortcut into the inbox.
+pub fn record(inbox: u64) -> bool needs { Mac } {
+    stop_recording(inbox)
+    // Key down and key up, at the hardware end, before anybody else.
+    let .Some(tap) = Mac.new_tap(0, 0, 0, (1 << 10) | (1 << 11), Mac.tapped_fn(), inbox) else { return false }
+    let _ = std.hot.try_with_box_mut(inbox) { mut i: Inbox =>
+        i.tap = .Some(tap)
+        i.hyper = false
+    }
+    let source = Mac.tap_source(.None, tap, 0)
+    Mac.add_source(Mac.main_loop(), source, ns("kCFRunLoopCommonModes"))
+    Mac.release(source)
+    Mac.enable_tap(tap, true)
+    true
+}
+
+pub fn stop_recording(inbox: u64) needs { Mac } {
+    let tap = std.hot.try_with_box_mut(inbox) { mut i: Inbox => std.mem.replace(mut i.tap, .None) } ?? .None
+    if tap is .Some(tap) {
+        // This also takes its source out of the run loop.
+        Mac.invalidate(tap)
+        Mac.release(tap)
+    }
+}
+
+pub fn type_key(s: micro.Shortcut, down: bool) needs { Mac } {
+    let .Some(event) = Mac.key_event(.None, s.code.to_u16(), down) else { return }
+    Mac.set_event_flags(event, s.flags(down))
+    Mac.post(0, event)
+    Mac.release(event)
+}

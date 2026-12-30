@@ -1,0 +1,162 @@
+/// T3 Code: its threads, read-only from its own database, and how to bring it forward. The database is
+/// private to T3 Code, so an update can break this. Then there are no threads; it never writes.
+namespace app
+
+const T3: str = "com.t3tools.t3code"
+
+pub extern service Sqlite {
+    fn open(path: std.ffi.CStr, mut db: u64, flags: i32, vfs: u64) -> i32 = "sqlite3_open_v2"
+    fn close(db: u64) -> i32 = "sqlite3_close"
+    fn timeout(db: u64, ms: i32) -> i32 = "sqlite3_busy_timeout"
+    fn prepare(db: u64, sql: std.ffi.CStr, len: i32, mut rows: u64, tail: u64) -> i32 = "sqlite3_prepare_v2"
+    fn step(rows: u64) -> i32 = "sqlite3_step"
+    fn done(rows: u64) -> i32 = "sqlite3_finalize"
+    fn text(rows: u64, column: i32) -> Option<std.ffi.CStr> = "sqlite3_column_text"
+    fn int(rows: u64, column: i32) -> i32 = "sqlite3_column_int"
+}
+
+const THREADS: str = """
+    SELECT t.thread_id, t.title,
+      CASE WHEN t.payload_json->>'$$.pinnedAt' IS NOT NULL
+        THEN COALESCE(t.payload_json->>'$$.pinOrderKey', '~' || (t.payload_json->>'$$.pinnedAt')) END,
+      EXISTS (SELECT 1 FROM orchestration_v2_projection_runtime_requests q
+              WHERE q.thread_id = t.thread_id AND q.status = 'pending'),
+      COALESCE(r.status, ''),
+      COALESCE(r.completed_at > COALESCE(t.payload_json->>'$$.lastVisitedAt', ''), 0),
+      COALESCE(t.payload_json->>'$$.lastVisitedAt', '')
+    FROM orchestration_v2_projection_threads t
+    LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id
+      AND r.ordinal = (SELECT MAX(ordinal) FROM orchestration_v2_projection_runs
+                       WHERE thread_id = t.thread_id)
+    WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
+      AND t.payload_json->>'$$.lineage.relationshipToParent' IS NULL
+      AND t.payload_json->>'$$.settledAt' IS NULL
+      AND COALESCE(t.payload_json->>'$$.snoozedUntil', '') < strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      -- Skip workers that agents spawned, until you open one yourself. T3 stamps
+      -- a thread as visited when it is created, hence the margin.
+      AND (t.payload_json->>'$$.createdBy' = 'user'
+        OR t.payload_json->>'$$.pinnedAt' IS NOT NULL
+        OR (julianday(t.payload_json->>'$$.lastVisitedAt') - julianday(t.created_at)) * 86400 > 5
+        OR EXISTS (SELECT 1 FROM orchestration_v2_projection_runtime_requests q
+                   WHERE q.thread_id = t.thread_id AND q.status = 'pending'))
+    """
+
+priv fn folder() -> str needs { std.sys.Env } { "${std.sys.Env.var("HOME") ?? ""}/.t3/userdata" }
+
+const READ_ONLY: i32 = 1
+const OK: i32 = 0
+const ROW: i32 = 100
+const DONE: i32 = 101
+
+pub fn read_threads() -> Option<Vec<micro.Thread>> needs { Sqlite, std.sys.Env } {
+    let db: u64 = 0
+    let rows: u64 = 0
+    let threads: Option<Vec<micro.Thread>> = .None
+    let path = "${folder()}/statev2.sqlite"
+    provide { std.mem.Arena } {
+        let ready = Sqlite.open(std.ffi.CStr.from_str(path) ?? c"", mut db, READ_ONLY, 0) == OK
+            && Sqlite.timeout(db, 200) == OK
+            && Sqlite.prepare(db, std.ffi.CStr.from_str(THREADS) ?? c"", -1, mut rows, 0) == OK
+        if ready { threads = all_rows(rows) }
+    }
+    let _ = Sqlite.done(rows)
+    let _ = Sqlite.close(db)
+    threads
+}
+
+priv fn column(rows: u64, at: i32) -> Option<str> needs { Sqlite } {
+    match Sqlite.text(rows, at) { .Some(s) => (try s.to_str()).ok(), .None => .None }
+}
+
+priv fn all_rows(rows: u64) -> Option<Vec<micro.Thread>> needs { Sqlite } {
+    let threads: Vec<micro.Thread> = []
+    while true {
+        let step = Sqlite.step(rows)
+        if step == DONE { return .Some(threads) }
+        if step != ROW { return .None }
+        let run = column(rows, 4) ?? ""
+        let status: micro.Status = if Sqlite.int(rows, 3) != 0 { .NeedsYou }
+            else if run == "queued" || run == "preparing" || run == "starting" || run == "running" || run == "waiting" { .Working }
+            else if Sqlite.int(rows, 5) == 0 { .Idle }
+            else if run == "failed" { .Failed }
+            else { .Unread }
+        threads.push(micro.Thread { id: column(rows, 0) ?? "", title: column(rows, 1) ?? "", pin: column(rows, 2), status, visited: column(rows, 6) ?? "" })
+    }
+    .None
+}
+
+/// t3code://threads/<this Mac>/<thread>
+pub fn link(id: str) -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    let .Some(mac) = (try std.sys.Fs.read_text("${folder()}/environment-id")).ok() else { return .None }
+    let safe: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..id.len() {
+        let b = id.byte(i)
+        let plain = (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '-' || b == '_'
+        if plain { safe.push_byte(b) } else {
+            safe.push_byte('%')
+            for half in [b >> 4, b & 15] { safe.push_byte(if half < 10 { '0' + half } else { 'A' + half - 10 }) }
+        }
+    }
+    .Some("t3code://threads/${mac.trim()}/${safe.to_str() ?? ""}")
+}
+
+priv fn shared() -> Obj needs { Mac } { Mac.workspace(class(c"NSWorkspace")) }
+
+pub fn t3_in_front() -> bool needs { Mac } {
+    let .Some(front) = Mac.front_app(shared()) else { return false }
+    text_of(Mac.bundle_id(front)) == T3
+}
+
+/// Brings T3 Code forward, at that thread if there is one.
+pub fn show_t3(link: Option<str>) needs { Mac } {
+    let .Some(t3) = Mac.app_url(shared(), ns(T3)) else { return }
+    let how = Mac.configuration(class(c"NSWorkspaceOpenConfiguration"))
+    if link is .Some(link) {
+        if Mac.url(class(c"NSURL"), ns(link)) is .Some(url) {
+            let urls = Mac.array(class(c"NSMutableArray"))
+            Mac.add(urls, url)
+            Mac.open_urls(shared(), urls, t3, how, .None)
+            return
+        }
+    }
+    Mac.open_app(shared(), t3, how, .None)
+}
+
+/// T3 Code's frontmost window, measured from the top left.
+priv fn t3_window() -> Option<Rect> needs { Mac } {
+    // On screen only, without the desktop.
+    let .Some(windows) = Mac.windows(1 | 16, 0) else { return .None }
+    let found: Option<Rect> = .None
+    let front = Mac.front_app(shared())
+    for i in 0..Mac.count(windows) {
+        let w = Mac.at(windows, i)
+        let owner = match Mac.get(w, ns("kCGWindowOwnerPID")) { .Some(n) => Mac.int_value(n), .None => 0 }
+        let layer = match Mac.get(w, ns("kCGWindowLayer")) { .Some(n) => Mac.int_value(n), .None => 1 }
+        let is_t3 = match front { .Some(a) => Mac.pid(a) == owner, .None => false }
+        if is_t3 && layer == 0 {
+            let r = Rect { at: Point { x: 0.0, y: 0.0 }, size: Size { w: 0.0, h: 0.0 } }
+            if Mac.get(w, ns("kCGWindowBounds")) is .Some(bounds) { if Mac.rect_from(bounds, mut r) { found = .Some(r) } }
+            break
+        }
+    }
+    Mac.release(windows)
+    found
+}
+
+/// A scroll goes to whatever is under it. Leave it at the pointer when that is over T3 Code, so that
+/// side panels scroll too, and otherwise aim at the middle of its window.
+pub fn scroll_target() -> Option<Point> needs { Mac } {
+    let .Some(w) = t3_window() else { return .None }
+    let .Some(event) = Mac.plain_event(.None) else { return .None }
+    let p = Mac.event_at(event)
+    Mac.release(event)
+    let over = p.x >= w.at.x && p.y >= w.at.y && p.x < w.at.x + w.size.w && p.y < w.at.y + w.size.h
+    if over { .None } else { .Some(Point { x: w.at.x + w.size.w / 2.0, y: w.at.y + w.size.h / 2.0 }) }
+}
+
+pub fn scroll(pixels: i32, target: Option<Point>) needs { Mac } {
+    let .Some(event) = Mac.scroll_event(.None, 0, 1, pixels, 0, 0) else { return }
+    if target is .Some(at) { Mac.set_event_at(event, move at) }
+    Mac.post(0, event)
+    Mac.release(event)
+}
