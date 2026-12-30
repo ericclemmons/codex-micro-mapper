@@ -82,7 +82,8 @@ test "the first push picks the axis" {
     assert s.moved(0.0, 0.0) == Push.Rest
 }
 
-test "a story in, what the Mapper did out" {
-    let said = play("[{\"now\":{\"ms\":5,\"t3_in_front\":false},\"heard\":{\"Key\":{\"id\":\"ACT10\",\"down\":true}}},{\"now\":{\"ms\":6,\"t3_in_front\":false},\"heard\":\"Cancel\"}]")?
+test "a step in, what the Mapper did out" {
+    let m = Mapper.new(default_buttons())
+    let said = m.play("{\"now\":{\"ms\":5,\"t3_in_front\":false},\"heard\":{\"Key\":{\"id\":\"ACT10\",\"down\":true}}}")?
     assert said.contains("\"did\":[{\"Type\":{\"shortcut\":{\"code\":58,\"mods\":524288},\"down\":true}}]")
 }

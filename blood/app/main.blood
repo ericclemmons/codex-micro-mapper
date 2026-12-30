@@ -31,11 +31,19 @@ pub fn main() -> u8 {
     } }
 }
 
-/// Stories on stdin, one per line: what the Mapper does goes to stdout.
+/// Stories on stdin, a step per line: what the Mapper does goes to stdout.
 fn play_stories() -> u8 needs { std.sys.Stdio } {
-    let all = std.sys.Stdio.read_all_bytes(std.u64.MAX) ?? std.bytes.Bytes.new()
-    let stories = all.to_str() ?? ""
-    for story in stories.lines() { say((try micro.play(story)).ok() ?? "null") }
+    let m = micro.Mapper.new(micro.default_buttons())
+    let waiting = std.bytes.Bytes.new()
+    while (std.sys.Stdio.read_in(mut waiting) ?? 0) > 0 {
+        let text = waiting.to_str() ?? ""
+        // The last line may still be on its way.
+        let whole: u64 = 0
+        for i in 0..text.len() { if text.byte(i) == '\n' { whole = i + 1 } }
+        for line in text[0..whole].lines() { say((try m.play(line)).ok() ?? "null") }
+        waiting.clear()
+        waiting.push_str(text[whole..text.len()])
+    }
     0
 }
 
@@ -210,7 +218,7 @@ fn carry_out(mut a: App, what: micro.Do) needs { Mac, std.sys.Env, std.sys.Fs, s
         .Lights { all } => send_lights(a.inbox, all)
         .Record => if !record(a.inbox) { hear(mut a, .CannotRecord) }
         .StopRecording => stop_recording(a.inbox)
-        .Save => Mac.put(Mac.defaults(class(c"NSUserDefaults")), ns(std.json.encode(a.mapper.buttons)), ns(SAVED))
+        .Save { buttons } => Mac.put(Mac.defaults(class(c"NSUserDefaults")), ns(std.json.encode(buttons)), ns(SAVED))
     }
 }
 

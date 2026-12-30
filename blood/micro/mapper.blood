@@ -38,7 +38,8 @@ pub enum Do {
     Lights { all: Vec<Light> }
     Record
     StopRecording
-    Save
+    /// Keep these, also after a restart.
+    Save { buttons: Vec<Button> }
 }
 
 /// Changing what a key does. Nothing is saved before the last step: pressing the key itself.
@@ -201,7 +202,7 @@ pub fn Mapper.hear(mut m: Mapper, now: Now, move what: Heard) -> Vec<Do> {
             let .Some(i) = button_at(m, key) else { return out }
             m.buttons[i].shortcut = .None
             m.message = .Some("Mapping cleared.")
-            out.push(.Save)
+            out.push(.Save(m.buttons.clone()))
         }
         .Frame => frame(mut m, now, mut out)
     }
@@ -239,7 +240,7 @@ priv fn pressed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
                 if b.key == key { b.control = .Some(id.clone()) }
                 else if b.control == Option.Some(id.clone()) { b.control = .None }
             }
-            out.push(.Save)
+            out.push(.Save(m.buttons.clone()))
             record(mut m, key, mut out)
             return
         }
@@ -250,7 +251,7 @@ priv fn pressed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
             m.buttons[i].t3_only = false
             stop(mut m, mut out)
             m.message = .Some("Saved ${shortcut.name()}.")
-            out.push(.Save)
+            out.push(.Save(m.buttons.clone()))
             return
         }
         .Recording { .. } | .Stuck { .. } => return

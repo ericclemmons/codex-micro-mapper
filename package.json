@@ -6,7 +6,8 @@
     "prove": "node model/micro/prove.ts",
     "scenes": "node model/micro/scenes.ts",
     "orders": "node model/micro/orders.ts",
-    "check": "tsc -p ."
+    "check": "tsc -p .",
+    "mistakes": "node model/micro/wrong.ts"
   },
   "dependencies": {
     "@alchemy.run/domain": "https://pkg.alchemy.run/@alchemy.run/domain/06c177d",
