@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
-        popover.contentSize = NSSize(width: 440, height: 560)
+        popover.contentSize = NSSize(width: 440, height: 660)
         popover.contentViewController = NSHostingController(
             rootView: MapperView(controller: controller)
                 .preferredColorScheme(.light)
