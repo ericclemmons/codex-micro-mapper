@@ -118,6 +118,15 @@ pub extern service Mac {
     @objc("setShadowOpacity:") fn set_shadow_opacity(l: Obj, o: f32)
     @objc("setShadowRadius:") fn set_shadow_radius(l: Obj, r: f64)
     @objc("setShadowOffset:") fn set_shadow_offset(l: Obj, move s: Size)
+    @objc("setCornerCurve:") fn set_curve(l: Obj, curve: Obj)
+    @objc("setType:") fn set_kind(l: Obj, kind: Obj)
+    @objc("setStartPoint:") fn set_start(l: Obj, move p: Point)
+    @objc("setEndPoint:") fn set_end(l: Obj, move p: Point)
+    @objc("setFrameCenterRotation:") fn turn(v: Obj, degrees: f64)
+    @objc("mainBundle") fn bundle(c: Class) -> Obj
+    @objc("pathForResource:ofType:") fn resource(b: Obj, name: Obj, kind: Obj) -> Option<Obj>
+    @objc("initWithContentsOfFile:") fn image_from(o: Obj, path: Obj) -> Option<Obj>
+    @objc("setSize:") fn set_image_size(i: Obj, move s: Size)
     @objc("setMasksToBounds:") fn set_masks(l: Obj, on: bool)
     @objc("setColors:") fn set_colors(l: Obj, colors: Obj)
     @objc("setPath:") fn set_path(l: Obj, path: Obj)

@@ -22,7 +22,7 @@ struct MapperView: View {
             }
             .padding(16)
         }
-        .frame(width: 440, height: 560, alignment: .top)
+        .frame(width: 440, height: 660, alignment: .top)
         .background(appBackground)
         .environment(\.colorScheme, .light)
         .onAppear { controller.refreshPermissions() }
@@ -90,23 +90,20 @@ struct MapperView: View {
         .help(granted ? "Permission granted" : "Open System Settings")
     }
 
+    /// The Micro as it looks on the desk, seen from above. Measured from a photo.
     private var deviceFace: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("CODEX MICRO")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.black.opacity(0.68))
-                Spacer()
-                Circle().fill(.black.opacity(0.7)).frame(width: 7, height: 7)
-            }
-            .padding(.bottom, 9)
-
-            Grid(horizontalSpacing: 7, verticalSpacing: 7) {
+        ZStack {
+            MicroCase()
+            Grid(horizontalSpacing: 5, verticalSpacing: 5) {
                 GridRow {
-                    knob
+                    MicroKnob()
+                        .help("Turn: next waiting thread, or back to the previous one. Press: command palette")
+                        .blockedCursor()
                     agentKey(0)
                     agentKey(1)
-                    analogStick
+                    MicroStick()
+                        .help("Up and down: scroll. Left and right: back and forward")
+                        .blockedCursor()
                 }
                 GridRow {
                     agentKey(2)
@@ -115,80 +112,34 @@ struct MapperView: View {
                     agentKey(5)
                 }
                 GridRow {
-                    mappingKey(mapping(.browser), icon: "globe")
-                    mappingKey(mapping(.terminal), icon: "terminal")
-                    mappingKey(mapping(.settle), icon: "paintbrush")
-                    mappingKey(mapping(.newThread), icon: "square.and.pencil")
+                    mappingKey(mapping(.browser), cap: "grid")
+                    mappingKey(mapping(.terminal), cap: "terminal")
+                    mappingKey(mapping(.settle), cap: "brush")
+                    mappingKey(mapping(.newThread), cap: "pencil")
                 }
                 GridRow {
-                    statusLights
-                    mappingKey(mapping(.microphone), icon: "mic.fill").gridCellColumns(2)
-                    mappingKey(mapping(.codex), icon: mapping(.codex).shortcut == nil ? "brain.head.profile" : "return")
+                    MicroSensor().help("Device status").blockedCursor()
+                    mappingKey(mapping(.microphone), cap: "mic", width: 2 * MicroCase.key + 5).gridCellColumns(2)
+                    mappingKey(mapping(.codex), cap: "send")
                 }
             }
-
-            Text("LET'S BUILD")
-                .font(.system(size: 9, weight: .bold, design: .rounded))
-                .foregroundStyle(.black.opacity(0.42))
-                .padding(.top, 9)
         }
-        .padding(16)
-        .background(
-            LinearGradient(
-                colors: [Color(white: 0.96), Color(white: 0.79)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 24)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(.white.opacity(0.75), lineWidth: 2)
-        )
-        .shadow(color: .black.opacity(0.28), radius: 12, y: 6)
-    }
-
-    private var knob: some View {
-        ZStack {
-            Circle().fill(Color(white: 0.76))
-            Circle()
-                .trim(from: 0.08, to: 0.70)
-                .stroke(.black.opacity(0.7), style: StrokeStyle(lineWidth: 11, lineCap: .round))
-                .rotationEffect(.degrees(45))
-                .padding(9)
-        }
-        .frame(height: 58)
-        .help("Turn: next waiting thread, or back to the previous one. Press: command palette")
-        .blockedCursor()
-    }
-
-    private var analogStick: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.08))
-            Circle().fill(Color(white: 0.10)).padding(10)
-            Image(systemName: "xmark").foregroundStyle(.gray.opacity(0.6))
-        }
-        .frame(height: 58)
-        .help("Up and down: scroll. Left and right: back and forward")
-        .blockedCursor()
+        .frame(width: MicroCase.size, height: MicroCase.size)
     }
 
     private func agentKey(_ index: Int) -> some View {
         let thread = controller.agentThreads[index]
-        let color = agentColor(thread?.status)
         return Button {
             if let thread { controller.openThread(thread) }
         } label: {
-            Text(thread?.title ?? "—")
-                .font(.system(size: 8, weight: .semibold, design: .rounded))
+            Text(thread?.title ?? "")
+                .font(.system(size: 9, weight: .semibold))
                 .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .foregroundStyle(.black.opacity(0.8))
-                .padding(6)
-                .frame(maxWidth: .infinity, minHeight: 58, maxHeight: 58)
-                .background(color.opacity(0.55).gradient, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.8), lineWidth: 2))
-                .shadow(color: color.opacity(0.75), radius: thread?.status == .idle ? 0 : 7)
+                .lineLimit(4)
+                .foregroundStyle(.black.opacity(0.78))
+                .padding(7)
+                .frame(width: MicroCase.key, height: MicroCase.key)
+                .background(FrostedCap(glow: agentColor(thread?.status), lit: thread.map { $0.status != .idle } ?? false))
         }
         .buttonStyle(.plain)
         .pointingCursor()
@@ -206,51 +157,28 @@ struct MapperView: View {
         }
     }
 
-    private var statusLights: some View {
-        HStack(spacing: 4) {
-            VStack(spacing: 4) {
-                Circle().fill(.blue).frame(width: 5, height: 5)
-                Circle().fill(.yellow).frame(width: 5, height: 5)
-                Circle().fill(.green).frame(width: 5, height: 5)
-            }
-            Circle().fill(.black.opacity(0.82)).frame(width: 25, height: 25)
-        }
-        .frame(maxWidth: .infinity, minHeight: 54)
-        .help("Device status")
-        .blockedCursor()
-    }
-
-    private func mappingKey(_ mapping: ButtonMapping, icon: String) -> some View {
-        Button {
-            if controller.selectedMappingID == mapping.id {
+    private func mappingKey(_ mapping: ButtonMapping, cap: String, width: CGFloat = MicroCase.key) -> some View {
+        let selected = controller.selectedMappingID == mapping.id
+        return Button {
+            if selected {
                 controller.cancelEditing()
             } else {
                 controller.beginMapping(mapping)
             }
         } label: {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 21, weight: .medium))
+            ZStack {
+                WhiteCap(selected: selected)
+                CapIcon(name: cap).frame(width: 23, height: 23).offset(y: -5)
                 Text(mappingLabel(mapping))
-                    .font(.system(
-                        size: mapping.id == ButtonMapping.microphone.id ? 10 : 8,
-                        weight: .semibold,
-                        design: .rounded
-                    ))
+                    .font(.system(size: 7.5, weight: .medium))
+                    .foregroundStyle(.black.opacity(0.55))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 7)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 9)
             }
-            .foregroundStyle(.black.opacity(0.82))
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(
-                controller.selectedMappingID == mapping.id
-                    ? AnyShapeStyle(Color.purple.opacity(0.42).gradient)
-                    : AnyShapeStyle(keySurface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(controller.selectedMappingID == mapping.id ? .purple : .white.opacity(0.8), lineWidth: 2)
-            )
+            .frame(width: width, height: MicroCase.key)
         }
         .buttonStyle(.plain)
         .pointingCursor()
@@ -258,14 +186,14 @@ struct MapperView: View {
     }
 
     private func mappingLabel(_ mapping: ButtonMapping) -> String {
-        if controller.learningMappingID == mapping.id { return "PRESS \(mapping.name.uppercased())" }
-        if controller.recordingShortcutForID == mapping.id { return "PRESS SHORTCUT" }
-        if controller.confirmingMappingID == mapping.id { return "PRESS \(mapping.name.uppercased()) TO SAVE" }
+        if controller.learningMappingID == mapping.id { return "Press \(mapping.name)" }
+        if controller.recordingShortcutForID == mapping.id { return "Press shortcut" }
+        if controller.confirmingMappingID == mapping.id { return "Press to save" }
         if let shortcut = mapping.shortcut {
-            return mapping.t3Only == true
-                ? "\(mapping.name.uppercased()) \(shortcut.displayName)" : shortcut.displayName
+            if shortcut == .holdOption { return "Hold to talk ⌥" }
+            return mapping.t3Only == true ? "\(mapping.name) \(shortcut.displayName)" : shortcut.displayName
         }
-        return mapping.id == ButtonMapping.codex.id ? "NEXT THREAD" : "PASS-THROUGH"
+        return mapping.id == ButtonMapping.codex.id ? "Next thread" : "Nothing"
     }
 
     private var instructionCard: some View {
@@ -321,14 +249,6 @@ struct MapperView: View {
 
     private var instructionText: String {
         controller.message ?? "Then press a keyboard shortcut and press the same physical button to save."
-    }
-
-    private var keySurface: some ShapeStyle {
-        LinearGradient(
-            colors: [.white, Color(white: 0.82)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
     }
 
     private var appBackground: Color {
