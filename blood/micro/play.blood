@@ -1,0 +1,24 @@
+/// Plays stories on the Mapper itself, one step at a time: this is how ../../domain checks the real code.
+namespace micro
+
+@derive(std.Json) pub struct Step { pub now: Now, pub heard: Heard }
+
+@derive(std.Json)
+pub struct Seen {
+    pub did: Vec<Do>
+    pub keys: Vec<Option<str>>
+    pub scrolling: bool
+}
+
+/// One line is one `Step`, and `new` starts another story. The answer is one `Seen`.
+pub fn Mapper.play(mut m: Mapper, line: str) -> str fails { std.json.Bad } {
+    if line == "new" {
+        m = Mapper.new(default_buttons())
+        return "{}"
+    }
+    let step = std.json.decode<Step>(line)?
+    let did = m.hear(step.now, step.heard.clone())
+    let keys: Vec<Option<str>> = []
+    for k in m.keys { keys.push(match k { .Some(t) => .Some(t.id.clone()), .None => .None }) }
+    std.json.encode(Seen { did, keys, scrolling: m.is_scrolling() })
+}

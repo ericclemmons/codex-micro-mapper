@@ -1,0 +1,236 @@
+/// Everything the app calls in macOS: C functions and Objective-C messages, with no C or Swift in between.
+namespace app
+
+/// Any Objective-C object, or a Core Foundation one: macOS treats them the same.
+@derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
+@derive(Copy) @repr(transparent) pub struct Class { priv raw: u64 }
+@derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
+@derive(Copy) @repr(C) pub struct Point { pub x: f64, pub y: f64 }
+@derive(Copy) @repr(C) pub struct Size { pub w: f64, pub h: f64 }
+@derive(Copy) @repr(C) pub struct Rect { pub at: Point, pub size: Size }
+
+
+pub extern service Mac {
+    // ── Objective-C itself ──
+    fn retain(o: Obj) -> Obj = "objc_retain"
+    fn release(o: Obj) = "objc_release"
+    fn pool() -> u64 = "objc_autoreleasePoolPush"
+    fn drain(p: u64) = "objc_autoreleasePoolPop"
+    fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
+    fn class_named(name: std.ffi.CStr) -> Class = "objc_getClass"
+    fn new_class(parent: Class, name: std.ffi.CStr, extra: u64) -> Option<Class> = "objc_allocateClassPair"
+    fn add_method(c: Class, s: Sel, imp: std.ffi.CFn<fn(Obj, Sel, Option<Obj>) -> ()>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn register(c: Class) = "objc_registerClassPair"
+    fn instance(c: Class, extra: u64) -> Obj = "class_createInstance"
+    fn extra(o: Obj) -> std.ffi.MutPtr<u64> = "object_getIndexedIvars"
+    @objc("alloc") fn alloc(c: Class) -> Obj
+    @objc("init") fn init(o: Obj) -> Obj
+    @objc("new") fn new(c: Class) -> Obj
+
+    // ── Values ──
+    @objc("stringWithUTF8String:") fn string(c: Class, s: std.ffi.CStr) -> Obj
+    @objc("UTF8String") fn utf8(s: Obj) -> std.ffi.CStr
+    @objc("numberWithLongLong:") fn number(c: Class, n: i64) -> Obj
+    @objc("numberWithBool:") fn boolean(c: Class, b: bool) -> Obj
+    @objc("intValue") fn int_value(n: Obj) -> i32
+    @objc("dictionary") fn dictionary(c: Class) -> Obj
+    @objc("setObject:forKey:") fn put(d: Obj, value: Obj, key: Obj)
+    @objc("objectForKey:") fn get(d: Obj, key: Obj) -> Option<Obj>
+    @objc("array") fn array(c: Class) -> Obj
+    @objc("addObject:") fn add(a: Obj, o: Obj)
+    @objc("count") fn count(a: Obj) -> u64
+    @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
+    @objc("dateWithTimeIntervalSinceNow:") fn soon(c: Class, seconds: f64) -> Obj
+    @objc("URLWithString:") fn url(c: Class, s: Obj) -> Option<Obj>
+    @objc("standardUserDefaults") fn defaults(c: Class) -> Obj
+    @objc("stringForKey:") fn saved(d: Obj, key: Obj) -> Option<Obj>
+    @objc("localizedDescription") fn describe(e: Obj) -> Obj
+
+    // ── The app and its events ──
+    @objc("sharedApplication") fn app(c: Class) -> Obj
+    @objc("setActivationPolicy:") fn policy(a: Obj, p: i64) -> bool
+    @objc("finishLaunching") fn finish_launching(a: Obj)
+    @objc("activateIgnoringOtherApps:") fn activate(a: Obj, yes: bool)
+    @objc("nextEventMatchingMask:untilDate:inMode:dequeue:") fn next_event(a: Obj, mask: u64, until: Obj, mode: Obj, take: bool) -> Option<Obj>
+    @objc("sendEvent:") fn send_event(a: Obj, e: Obj)
+    @objc("postEvent:atStart:") fn post_event(a: Obj, e: Obj, first: bool)
+    @objc("terminate:") fn terminate(a: Obj, from: Option<Obj>)
+    @objc("currentEvent") fn current_event(a: Obj) -> Option<Obj>
+    @objc("type") fn event_type(e: Obj) -> u64
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:")
+    fn other_event(c: Class, kind: u64, move at: Point, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
+    @objc("addGlobalMonitorForEventsMatchingMask:handler:") fn watch_clicks(c: Class, mask: u64, f: objc.ObjcBlock<fn(Obj) -> ()>) -> Option<Obj>
+    @objc("removeMonitor:") fn unwatch(c: Class, monitor: Obj)
+
+    // ── Other apps ──
+    @objc("sharedWorkspace") fn workspace(c: Class) -> Obj
+    @objc("frontmostApplication") fn front_app(w: Obj) -> Option<Obj>
+    @objc("bundleIdentifier") fn bundle_id(a: Obj) -> Option<Obj>
+    @objc("processIdentifier") fn pid(a: Obj) -> i32
+    @objc("URLForApplicationWithBundleIdentifier:") fn app_url(w: Obj, id: Obj) -> Option<Obj>
+    @objc("configuration") fn configuration(c: Class) -> Obj
+    @objc("openURLs:withApplicationAtURL:configuration:completionHandler:") fn open_urls(w: Obj, urls: Obj, app: Obj, how: Obj, done: Option<Obj>)
+    @objc("openApplicationAtURL:configuration:completionHandler:") fn open_app(w: Obj, app: Obj, how: Obj, done: Option<Obj>)
+    @objc("openURL:") fn open_url(w: Obj, url: Obj) -> bool
+    @objc("mainAppService") fn login_item(c: Class) -> Obj
+    @objc("status") fn login_status(s: Obj) -> i64
+    @objc("registerAndReturnError:") fn login_on(s: Obj, error: Option<Obj>) -> bool
+    @objc("unregisterAndReturnError:") fn login_off(s: Obj, error: Option<Obj>) -> bool
+    fn windows(options: u32, of: u32) -> Option<Obj> = "CGWindowListCopyWindowInfo"
+    fn rect_from(d: Obj, mut out: Rect) -> bool = "CGRectMakeWithDictionaryRepresentation"
+
+    // ── Drawing ──
+    @objc("systemStatusBar") fn status_bar(c: Class) -> Obj
+    @objc("statusItemWithLength:") fn status_item(b: Obj, width: f64) -> Obj
+    @objc("button") fn button(item: Obj) -> Obj
+    @objc("sendActionOn:") fn act_on(b: Obj, mask: u64) -> i64
+    @objc("performClick:") fn click(b: Obj, from: Option<Obj>)
+    @objc("setMenu:") fn set_menu(item: Obj, menu: Option<Obj>)
+    @objc("setTarget:") fn set_target(o: Obj, t: Obj)
+    @objc("setAction:") fn set_action(o: Obj, s: Sel)
+    @objc("tag") fn tag(o: Obj) -> i64
+    @objc("setTag:") fn set_tag(o: Obj, tag: i64)
+    @objc("setTitle:") fn set_title(o: Obj, s: Obj)
+    @objc("setToolTip:") fn set_help(o: Obj, s: Obj)
+    @objc("setImage:") fn set_image(o: Obj, i: Obj)
+    @objc("setState:") fn set_state(o: Obj, on: i64)
+    @objc("setEnabled:") fn set_enabled(o: Obj, on: bool)
+    @objc("setBordered:") fn set_bordered(o: Obj, on: bool)
+    @objc("setControlSize:") fn set_control_size(o: Obj, size: u64)
+    @objc("initWithTitle:action:keyEquivalent:") fn menu_item(o: Obj, title: Obj, action: Option<Sel>, key: Obj) -> Obj
+    @objc("addItem:") fn add_item(menu: Obj, item: Obj)
+    @objc("separatorItem") fn separator(c: Class) -> Obj
+    @objc("setAutoenablesItems:") fn auto_enable(menu: Obj, on: bool)
+    @objc("initWithFrame:") fn framed(o: Obj, move r: Rect) -> Obj
+    @objc("bounds") fn bounds(v: Obj) -> Rect
+    @objc("addSubview:") fn add_view(v: Obj, child: Obj)
+    @objc("subviews") fn views(v: Obj) -> Obj
+    @objc("removeFromSuperview") fn remove_view(v: Obj)
+    @objc("setWantsLayer:") fn wants_layer(v: Obj, on: bool)
+    @objc("layer") fn layer(v: Obj) -> Obj
+    @objc("addSublayer:") fn add_layer(l: Obj, child: Obj)
+    @objc("setFrame:") fn set_frame(l: Obj, move r: Rect)
+    @objc("setCornerRadius:") fn set_corner(l: Obj, r: f64)
+    @objc("setBorderWidth:") fn set_border(l: Obj, w: f64)
+    @objc("setBorderColor:") fn set_border_color(l: Obj, c: Obj)
+    @objc("setBackgroundColor:") fn set_background(l: Obj, c: Obj)
+    @objc("setShadowColor:") fn set_shadow_color(l: Obj, c: Obj)
+    @objc("setShadowOpacity:") fn set_shadow_opacity(l: Obj, o: f32)
+    @objc("setShadowRadius:") fn set_shadow_radius(l: Obj, r: f64)
+    @objc("setShadowOffset:") fn set_shadow_offset(l: Obj, move s: Size)
+    @objc("setMasksToBounds:") fn set_masks(l: Obj, on: bool)
+    @objc("setColors:") fn set_colors(l: Obj, colors: Obj)
+    @objc("setPath:") fn set_path(l: Obj, path: Obj)
+    @objc("setLineWidth:") fn set_line_width(l: Obj, w: f64)
+    @objc("setLineCap:") fn set_line_cap(l: Obj, cap: Obj)
+    @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
+    @objc("setFillColor:") fn set_fill_color(l: Obj, c: Option<Obj>)
+    @objc("colorWithSRGBRed:green:blue:alpha:") fn color(c: Class, r: f64, g: f64, b: f64, a: f64) -> Obj
+    @objc("CGColor") fn cg_color(c: Obj) -> Obj
+    @objc("set") fn use_color(c: Obj)
+    @objc("labelWithString:") fn label(c: Class, s: Obj) -> Obj
+    @objc("wrappingLabelWithString:") fn wrapping(c: Class, s: Obj) -> Obj
+    @objc("setSelectable:") fn set_selectable(o: Obj, on: bool)
+    @objc("setFont:") fn set_font(o: Obj, f: Obj)
+    @objc("setTextColor:") fn set_text_color(o: Obj, c: Obj)
+    @objc("setAlignment:") fn set_alignment(o: Obj, a: i64)
+    @objc("setMaximumNumberOfLines:") fn set_max_lines(o: Obj, n: i64)
+    @objc("setLineBreakMode:") fn set_line_break(o: Obj, m: u64)
+    @objc("setAllowsDefaultTighteningForTruncation:") fn set_tighten(o: Obj, on: bool)
+    @objc("sizeThatFits:") fn fitting(o: Obj, move s: Size) -> Size
+    @objc("setTransparent:") fn set_transparent(o: Obj, on: bool)
+    @objc("frame") fn frame(o: Obj) -> Rect
+    @objc("systemFontOfSize:weight:") fn font(c: Class, size: f64, weight: f64) -> Obj
+    @objc("fontDescriptor") fn descriptor(f: Obj) -> Obj
+    @objc("fontDescriptorWithDesign:") fn with_design(d: Obj, design: Obj) -> Option<Obj>
+    @objc("fontWithDescriptor:size:") fn font_from(c: Class, d: Obj, size: f64) -> Option<Obj>
+    @objc("imageWithSystemSymbolName:accessibilityDescription:") fn symbol(c: Class, name: Obj, about: Option<Obj>) -> Option<Obj>
+    @objc("configurationWithPointSize:weight:") fn symbol_size(c: Class, size: f64, weight: f64) -> Obj
+    @objc("imageWithSymbolConfiguration:") fn configured(i: Obj, how: Obj) -> Option<Obj>
+    @objc("imageViewWithImage:") fn image_view(c: Class, i: Obj) -> Obj
+    @objc("setContentTintColor:") fn set_tint(o: Obj, c: Obj)
+    @objc("initWithSize:") fn sized(o: Obj, move s: Size) -> Obj
+    @objc("lockFocus") fn lock_focus(i: Obj)
+    @objc("unlockFocus") fn unlock_focus(i: Obj)
+    @objc("setTemplate:") fn set_template(i: Obj, on: bool)
+    @objc("setAccessibilityDescription:") fn set_about(i: Obj, s: Obj)
+    @objc("setAccessibilityLabel:") fn set_spoken(i: Obj, s: Obj)
+    @objc("bezierPathWithRoundedRect:xRadius:yRadius:") fn rounded(c: Class, move r: Rect, x: f64, y: f64) -> Obj
+    @objc("stroke") fn stroke(p: Obj)
+    @objc("fill") fn fill(p: Obj)
+    fn new_path() -> Obj = "CGPathCreateMutable"
+    fn arc(p: Obj, transform: u64, x: f64, y: f64, r: f64, from: f64, to: f64, clockwise: bool) = "CGPathAddArc"
+    @objc("isEnabled") fn is_enabled(b: Obj) -> bool
+    @objc("pointingHandCursor") fn hand(c: Class) -> Obj
+    @objc("operationNotAllowedCursor") fn forbidden(c: Class) -> Obj
+    @objc("addCursorRect:cursor:") fn add_cursor(v: Obj, move r: Rect, cursor: Obj)
+    @objc("appearanceNamed:") fn appearance(c: Class, name: Obj) -> Obj
+    @objc("setAppearance:") fn set_appearance(o: Obj, a: Obj)
+    @objc("setBehavior:") fn set_behavior(p: Obj, b: i64)
+    @objc("setDelegate:") fn set_delegate(p: Obj, d: Obj)
+    @objc("setContentSize:") fn set_content_size(p: Obj, move s: Size)
+    @objc("setContentViewController:") fn set_controller(p: Obj, c: Obj)
+    @objc("setView:") fn set_view(c: Obj, v: Obj)
+    @objc("isShown") fn is_shown(p: Obj) -> bool
+    @objc("performClose:") fn close(p: Obj, from: Option<Obj>)
+    @objc("showRelativeToRect:ofView:preferredEdge:") fn show(p: Obj, move r: Rect, v: Obj, edge: u64)
+    @objc("bitmapImageRepForCachingDisplayInRect:") fn bitmap(v: Obj, move r: Rect) -> Obj
+    @objc("cacheDisplayInRect:toBitmapImageRep:") fn draw_into(v: Obj, move r: Rect, b: Obj)
+    @objc("representationUsingType:properties:") fn encoded(b: Obj, kind: u64, how: Obj) -> Obj
+    @objc("writeToFile:atomically:") fn write_file(d: Obj, path: Obj, atomically: bool) -> bool
+
+    // ── Keyboard and scroll events ──
+    fn trusted() -> bool = "AXIsProcessTrusted"
+    fn ask_trust(options: Obj) -> bool = "AXIsProcessTrustedWithOptions"
+    fn key_event(source: Option<Obj>, code: u16, down: bool) -> Option<Obj> = "CGEventCreateKeyboardEvent"
+    fn scroll_event(source: Option<Obj>, unit: u32, wheels: u32, a: i32, b: i32, c: i32) -> Option<Obj> = "CGEventCreateScrollWheelEvent2"
+    fn plain_event(source: Option<Obj>) -> Option<Obj> = "CGEventCreate"
+    fn event_at(e: Obj) -> Point = "CGEventGetLocation"
+    fn set_event_at(e: Obj, move at: Point) = "CGEventSetLocation"
+    fn event_flags(e: Obj) -> u64 = "CGEventGetFlags"
+    fn set_event_flags(e: Obj, flags: u64) = "CGEventSetFlags"
+    fn event_field(e: Obj, field: u32) -> i64 = "CGEventGetIntegerValueField"
+    fn post(tap: u32, e: Obj) = "CGEventPost"
+    fn new_tap(tap: u32, place: u32, options: u32, mask: u64, f: std.ffi.CFn<fn(u64, u32, Obj, u64) -> Option<Obj>>, info: u64) -> Option<Obj> = "CGEventTapCreate"
+    fn enable_tap(tap: Obj, yes: bool) = "CGEventTapEnable"
+    fn tap_source(allocator: Option<Obj>, port: Obj, order: i64) -> Obj = "CFMachPortCreateRunLoopSource"
+    fn invalidate(port: Obj) = "CFMachPortInvalidate"
+    fn main_loop() -> Obj = "CFRunLoopGetMain"
+    fn add_source(run_loop: Obj, source: Obj, mode: Obj) = "CFRunLoopAddSource"
+    fn remove_source(run_loop: Obj, source: Obj, mode: Obj) = "CFRunLoopRemoveSource"
+
+    // ── The Micro ──
+    fn hid_manager(allocator: Option<Obj>, options: u32) -> Obj = "IOHIDManagerCreate"
+    fn hid_match(m: Obj, d: Obj) = "IOHIDManagerSetDeviceMatching"
+    fn hid_on_device(m: Obj, f: std.ffi.CFn<fn(u64, i32, u64, Obj) -> ()>, ctx: u64) = "IOHIDManagerRegisterDeviceMatchingCallback"
+    fn hid_on_removal(m: Obj, f: std.ffi.CFn<fn(u64, i32, u64, Obj) -> ()>, ctx: u64) = "IOHIDManagerRegisterDeviceRemovalCallback"
+    fn hid_schedule(m: Obj, run_loop: Obj, mode: Obj) = "IOHIDManagerScheduleWithRunLoop"
+    fn hid_open(m: Obj, options: u32) -> i32 = "IOHIDManagerOpen"
+    fn hid_property(d: Obj, key: Obj) -> Option<Obj> = "IOHIDDeviceGetProperty"
+    fn hid_on_report(d: Obj, buffer: std.ffi.MutPtr<u8>, size: i64, f: std.ffi.CFn<fn(u64, i32, u64, u32, u32, std.ffi.Ptr<u8>, i64) -> ()>, ctx: u64) = "IOHIDDeviceRegisterInputReportCallback"
+    fn hid_send(d: Obj, kind: u32, id: i64, @ptr report: [u8], size: i64) -> i32 = "IOHIDDeviceSetReport"
+    fn calloc(n: u64, size: u64) -> std.ffi.MutPtr<u8> = "calloc"
+    fn free(p: std.ffi.MutPtr<u8>) = "free"
+
+    // ── Blood's own functions, for macOS to call ──
+    @c_symbol("mapper_action") fn action_fn() -> std.ffi.CFn<fn(Obj, Sel, Option<Obj>) -> ()>
+    @c_symbol("mapper_closed") fn closed_fn() -> std.ffi.CFn<fn(Obj, Sel, Option<Obj>) -> ()>
+    @c_symbol("mapper_cursor") fn cursor_fn() -> std.ffi.CFn<fn(Obj, Sel, Option<Obj>) -> ()>
+    @c_symbol("mapper_found") fn found_fn() -> std.ffi.CFn<fn(u64, i32, u64, Obj) -> ()>
+    @c_symbol("mapper_lost") fn lost_fn() -> std.ffi.CFn<fn(u64, i32, u64, Obj) -> ()>
+    @c_symbol("mapper_report") fn report_fn() -> std.ffi.CFn<fn(u64, i32, u64, u32, u32, std.ffi.Ptr<u8>, i64) -> ()>
+    @c_symbol("mapper_tapped") fn tapped_fn() -> std.ffi.CFn<fn(u64, u32, Obj, u64) -> Option<Obj>>
+    @objc_block("repeatable") fn click_block(f: Obj -> ()) -> objc.ObjcBlock<fn(Obj) -> ()>
+}
+
+pub fn class(name: std.ffi.CStr) -> Class needs { Mac } { Mac.class_named(name) }
+
+pub fn ns(text: str) -> Obj needs { Mac } {
+    provide { std.mem.Arena } { Mac.string(class(c"NSString"), std.ffi.CStr.from_str(text) ?? c"") }
+}
+
+pub fn text_of(s: Option<Obj>) -> str needs { Mac } {
+    match s { .Some(s) => Mac.utf8(s).to_str() ?? "", .None => "" }
+}
+
+pub fn default_mode() -> Obj needs { Mac } { ns("kCFRunLoopDefaultMode") }

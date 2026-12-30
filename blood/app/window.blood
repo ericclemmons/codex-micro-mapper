@@ -1,0 +1,331 @@
+/// The window under the menu-bar icon: a picture of the Micro. It is drawn anew whenever something changes.
+namespace app
+
+const W: f64 = 440.0
+const H: f64 = 560.0
+
+/// What a click is about. The six agent keys and the six mappable keys count up from theirs.
+const QUIT: i64 = 1
+const ASK_INPUT: i64 = 2
+const ASK_ACCESS: i64 = 3
+const LOGIN: i64 = 4
+const CANCEL: i64 = 5
+const CLEAR: i64 = 6
+const OPEN_ACCESS: i64 = 7
+const MENU_BAR: i64 = 10
+const AGENT: i64 = 100
+const KEY: i64 = 200
+
+/// What the window shows that `micro` doesn't know.
+@derive(Copy, Eq) pub struct Access { pub input: bool, pub access: bool, pub login: bool }
+
+const SEMIBOLD: f64 = 0.3
+const BOLD: f64 = 0.4
+const MEDIUM: f64 = 0.23
+
+/// Measured from the top left, like everything here. macOS measures from the bottom.
+priv fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect { Rect { at: Point { x, y: H - y - h }, size: Size { w, h } } }
+
+priv fn rgb(hex: u32, alpha: f64) -> Obj needs { Mac } {
+    Mac.color(class(c"NSColor"), ((hex >> 16) & 255).to_f64() / 255.0, ((hex >> 8) & 255).to_f64() / 255.0, (hex & 255).to_f64() / 255.0, alpha)
+}
+
+priv fn font(size: f64, weight: f64, round: bool) -> Obj needs { Mac } {
+    let plain = Mac.font(class(c"NSFont"), size, weight)
+    if !round { return plain }
+    let .Some(d) = Mac.with_design(Mac.descriptor(plain), ns("NSCTFontUIFontDesignRounded")) else { return plain }
+    Mac.font_from(class(c"NSFont"), d, size) ?? plain
+}
+
+@derive(Copy) priv struct Text { size: f64 = 12.0, weight: f64 = 0.0, color: u32 = 0x1D1D1F, alpha: f64 = 1.0, lines: i64 = 1, center: bool = false, round: bool = false }
+
+priv fn text(root: Obj, words: str, at: Rect, look: Text) needs { Mac } {
+    let l = if look.lines == 1 { Mac.label(class(c"NSTextField"), ns(words)) } else { Mac.wrapping(class(c"NSTextField"), ns(words)) }
+    Mac.set_selectable(l, false)
+    Mac.set_font(l, font(look.size, look.weight, look.round))
+    Mac.set_text_color(l, rgb(look.color, look.alpha))
+    Mac.set_max_lines(l, look.lines)
+    if look.lines == 1 {
+        Mac.set_line_break(l, 4)
+        Mac.set_tighten(l, true)
+    }
+    if look.center { Mac.set_alignment(l, 1) }
+    // Labels stick to the top of their frame: center them in it.
+    Mac.set_frame(l, move at)
+    if look.center {
+        let fits = Mac.fitting(l, move Size { w: at.size.w, h: at.size.h })
+        let h = std.num.min(fits.h, at.size.h)
+        Mac.set_frame(l, move Rect { at: Point { x: at.at.x, y: at.at.y + (at.size.h - h) / 2.0 }, size: Size { w: at.size.w, h } })
+    }
+    Mac.add_view(root, l)
+}
+
+priv fn icon(root: Obj, name: str, at: Rect, size: f64, weight: f64, color: Obj) needs { Mac } {
+    let .Some(plain) = Mac.symbol(class(c"NSImage"), ns(name), .None) else { return }
+    let image = Mac.configured(plain, Mac.symbol_size(class(c"NSImageSymbolConfiguration"), size, weight)) ?? plain
+    let v = Mac.image_view(class(c"NSImageView"), image)
+    Mac.set_tint(v, color)
+    Mac.set_frame(v, move at)
+    Mac.add_view(root, v)
+}
+
+@derive(Copy) priv struct Box { top: u32, bottom: u32, alpha: f64 = 1.0, corner: f64 = 12.0, border: u32 = 0xFFFFFF, border_alpha: f64 = 0.8, border_width: f64 = 2.0, glow: u32 = 0, glow_alpha: f64 = 0.0, glow_size: f64 = 7.0 }
+
+priv fn box(root: Obj, at: Rect, look: Box) needs { Mac } {
+    let v = Mac.framed(Mac.alloc(class(c"NSView")), move at)
+    Mac.wants_layer(v, true)
+    let l = Mac.layer(v)
+    let fade = Mac.new(class(c"CAGradientLayer"))
+    Mac.set_frame(fade, move Rect { at: Point { x: 0.0, y: 0.0 }, size: at.size })
+    let colors = Mac.array(class(c"NSMutableArray"))
+    // From the bottom up.
+    Mac.add(colors, Mac.cg_color(rgb(look.bottom, look.alpha)))
+    Mac.add(colors, Mac.cg_color(rgb(look.top, look.alpha)))
+    Mac.set_colors(fade, colors)
+    Mac.set_corner(fade, look.corner)
+    Mac.set_border(fade, look.border_width)
+    Mac.set_border_color(fade, Mac.cg_color(rgb(look.border, look.border_alpha)))
+    if look.glow_alpha > 0.0 {
+        Mac.set_masks(l, false)
+        Mac.set_shadow_color(fade, Mac.cg_color(rgb(look.glow, 1.0)))
+        Mac.set_shadow_opacity(fade, look.glow_alpha.to_f32())
+        Mac.set_shadow_radius(fade, look.glow_size)
+        Mac.set_shadow_offset(fade, move Size { w: 0.0, h: if look.glow == 0 { -6.0 } else { 0.0 } })
+    }
+    Mac.add_layer(l, fade)
+    Mac.release(fade)
+    Mac.add_view(root, v)
+    Mac.release(v)
+}
+
+/// An invisible button over whatever is drawn there.
+priv fn press(root: Obj, target: Obj, tag: i64, at: Rect, help: str, enabled: bool) needs { Mac } {
+    let b = Mac.framed(Mac.alloc(class(c"MapperButton")), move at)
+    Mac.set_title(b, ns(""))
+    Mac.set_bordered(b, false)
+    Mac.set_transparent(b, true)
+    Mac.set_target(b, target)
+    Mac.set_action(b, Mac.sel(c"clicked:"))
+    Mac.set_tag(b, tag)
+    Mac.set_help(b, ns(help))
+    Mac.set_spoken(b, ns(help))
+    Mac.set_enabled(b, enabled)
+    Mac.add_view(root, b)
+    Mac.release(b)
+}
+
+priv fn small_button(root: Obj, target: Obj, tag: i64, words: str, at: Rect, color: u32) needs { Mac } {
+    text(root, words, at, Text { size: 11.0, weight: MEDIUM, color, center: true })
+    press(root, target, tag, at, words, true)
+}
+
+/// Where the grid's keys go: four in a row.
+priv fn cell(column: f64, row: f64, wide: f64) -> Rect {
+    let w = (W - 64.0 - 21.0) / 4.0
+    let heights = if row < 2.0 { 58.0 } else { 54.0 }
+    let y = if row < 2.0 { 155.0 + row * 65.0 } else { 285.0 + (row - 2.0) * 61.0 }
+    rect(32.0 + column * (w + 7.0), y, w * wide + 7.0 * (wide - 1.0), heights)
+}
+
+priv fn inset(r: Rect, by: f64) -> Rect { Rect { at: Point { x: r.at.x + by, y: r.at.y + by }, size: Size { w: r.size.w - 2.0 * by, h: r.size.h - 2.0 * by } } }
+priv fn part(r: Rect, from_top: f64, h: f64) -> Rect { Rect { at: Point { x: r.at.x + 4.0, y: r.at.y + r.size.h - from_top - h }, size: Size { w: r.size.w - 8.0, h } } }
+
+const PURPLE: u32 = 0xAF52DE
+const GREEN: u32 = 0x34C759
+const ORANGE: u32 = 0xFF9500
+
+priv fn circle(root: Obj, middle: Point, size: f64, color: u32, alpha: f64) needs { Mac } {
+    box(root, Rect { at: Point { x: middle.x - size / 2.0, y: middle.y - size / 2.0 }, size: Size { w: size, h: size } }, Box { top: color, bottom: color, alpha, corner: size / 2.0, border_width: 0.0 })
+}
+
+priv fn center(r: Rect) -> Point { Point { x: r.at.x + r.size.w / 2.0, y: r.at.y + r.size.h / 2.0 } }
+
+pub fn draw(root: Obj, target: Obj, m: micro.Mapper, access: Access) needs { Mac } {
+    let old = Mac.views(root)
+    while Mac.count(old) > 0 {
+        Mac.remove_view(Mac.at(old, 0))
+        old = Mac.views(root)
+    }
+    header(root, target, m.connected)
+    badges(root, target, access)
+    face(root, target, m)
+    card(root, target, m)
+}
+
+priv fn header(root: Obj, target: Obj, connected: bool) needs { Mac } {
+    box(root, rect(14.0, 14.0, 38.0, 38.0), Box { top: 0xBF6BE8, bottom: PURPLE, corner: 10.0, border_width: 0.0 })
+    icon(root, "command", rect(14.0, 14.0, 38.0, 38.0), 19.0, SEMIBOLD, rgb(0xFFFFFF, 1.0))
+    text(root, "Codex Micro Mapper · Blood", rect(63.0, 15.0, 300.0, 18.0), Text { size: 13.0, weight: BOLD })
+    let (words, color): (str, u32) = if connected { ("Micro connected", GREEN) } else { ("Waiting for Codex Micro", 0x808085) }
+    text(root, words, rect(63.0, 33.0, 300.0, 16.0), Text { size: 10.5, color })
+    icon(root, "power", rect(W - 42.0, 20.0, 26.0, 26.0), 13.0, MEDIUM, rgb(0x1D1D1F, 1.0))
+    press(root, target, QUIT, rect(W - 42.0, 20.0, 26.0, 26.0), "Quit Mapper", true)
+}
+
+priv fn badges(root: Obj, target: Obj, access: Access) needs { Mac } {
+    badge(root, target, ASK_INPUT, "Input", access.input, 20.0, 60.0)
+    badge(root, target, ASK_ACCESS, "Accessibility", access.access, 90.0, 110.0)
+    text(root, "Login", rect(W - 98.0, 82.0, 40.0, 18.0), Text { size: 12.0 })
+    let s = Mac.framed(Mac.alloc(class(c"NSSwitch")), move rect(W - 58.0, 80.0, 38.0, 22.0))
+    Mac.set_control_size(s, 1)
+    Mac.set_state(s, if access.login { 1 } else { 0 })
+    Mac.set_target(s, target)
+    Mac.set_action(s, Mac.sel(c"clicked:"))
+    Mac.set_tag(s, LOGIN)
+    Mac.set_help(s, ns("Launch at login"))
+    Mac.add_view(root, s)
+    Mac.release(s)
+}
+
+priv fn badge(root: Obj, target: Obj, tag: i64, words: str, granted: bool, x: f64, w: f64) needs { Mac } {
+    let color = if granted { GREEN } else { ORANGE }
+    icon(root, if granted { "checkmark.circle.fill" } else { "exclamationmark.circle.fill" }, rect(x, 83.0, 14.0, 16.0), 11.0, MEDIUM, rgb(color, 1.0))
+    text(root, words, rect(x + 16.0, 84.0, w - 16.0, 15.0), Text { size: 10.5, weight: MEDIUM, color })
+    press(root, target, tag, rect(x, 82.0, w, 18.0), if granted { "Permission granted" } else { "Open System Settings" }, true)
+}
+
+priv fn face(root: Obj, target: Obj, m: micro.Mapper) needs { Mac } {
+    box(root, rect(16.0, 116.0, W - 32.0, 320.0), Box { top: 0xF5F5F5, bottom: 0xC9C9C9, corner: 24.0, border_alpha: 0.75, glow_alpha: 0.28, glow_size: 12.0 })
+    text(root, "CODEX MICRO", rect(32.0, 131.0, 200.0, 15.0), Text { size: 11.0, weight: BOLD, color: 0, alpha: 0.68, round: true })
+    circle(root, center(rect(W - 39.0, 135.0, 7.0, 7.0)), 7.0, 0, 0.7)
+
+    knob(root, target, cell(0.0, 0.0, 1.0))
+    let agents = [cell(1.0, 0.0, 1.0), cell(2.0, 0.0, 1.0), cell(0.0, 1.0, 1.0), cell(1.0, 1.0, 1.0), cell(2.0, 1.0, 1.0), cell(3.0, 1.0, 1.0)]
+    for i in 0..micro.AGENT_KEYS { agent(root, target, i, agents[i], m.keys[i]) }
+    let stick = cell(3.0, 0.0, 1.0)
+    box(root, stick, Box { top: 0, bottom: 0, alpha: 0.08, border_width: 0.0 })
+    circle(root, center(stick), 38.0, 0x1A1A1A, 1.0)
+    icon(root, "xmark", stick, 13.0, 0.0, rgb(0x8E8E93, 0.6))
+    press(root, target, 0, stick, "Up and down: scroll. Left and right: back and forward", false)
+
+    let status = cell(0.0, 3.0, 1.0)
+    let c = center(status)
+    circle(root, Point { x: c.x - 15.0, y: c.y + 9.0 }, 5.0, 0x007AFF, 1.0)
+    circle(root, Point { x: c.x - 15.0, y: c.y }, 5.0, 0xFFCC00, 1.0)
+    circle(root, Point { x: c.x - 15.0, y: c.y - 9.0 }, 5.0, GREEN, 1.0)
+    circle(root, Point { x: c.x + 4.0, y: c.y }, 25.0, 0, 0.82)
+    press(root, target, 0, status, "Device status", false)
+
+    let places = [cell(0.0, 2.0, 1.0), cell(1.0, 2.0, 1.0), cell(2.0, 2.0, 1.0), cell(3.0, 2.0, 1.0), cell(1.0, 3.0, 2.0), cell(3.0, 3.0, 1.0)]
+    let icons = ["globe", "terminal", "paintbrush", "square.and.pencil", "mic.fill", "brain.head.profile"]
+    let known = micro.default_buttons()
+    for i in 0..known.len() {
+        for b in m.buttons { if b.key == known[i].key { key(root, target, KEY + i.to_i64(), places[i], icons[i], b, m.editing) } }
+    }
+    text(root, "LET'S BUILD", rect(16.0, 412.0, W - 32.0, 13.0), Text { size: 9.0, weight: BOLD, color: 0, alpha: 0.42, center: true, round: true })
+}
+
+priv fn knob(root: Obj, target: Obj, at: Rect) needs { Mac } {
+    let c = center(at)
+    circle(root, c, 58.0, 0xC2C2C2, 1.0)
+    let v = Mac.framed(Mac.alloc(class(c"NSView")), move Rect { at: Point { x: c.x - 29.0, y: c.y - 29.0 }, size: Size { w: 58.0, h: 58.0 } })
+    Mac.wants_layer(v, true)
+    let shape = Mac.new(class(c"CAShapeLayer"))
+    let path = Mac.new_path()
+    Mac.arc(path, 0, 29.0, 29.0, 17.0, -1.29, -5.18, true)
+    Mac.set_path(shape, path)
+    Mac.release(path)
+    Mac.set_fill_color(shape, .None)
+    Mac.set_stroke_color(shape, Mac.cg_color(rgb(0, 0.7)))
+    Mac.set_line_width(shape, 11.0)
+    Mac.set_line_cap(shape, ns("round"))
+    Mac.add_layer(Mac.layer(v), shape)
+    Mac.release(shape)
+    Mac.add_view(root, v)
+    Mac.release(v)
+    press(root, target, 0, at, "Turn: next waiting thread, or back to the previous one. Press: command palette", false)
+}
+
+priv fn agent(root: Obj, target: Obj, i: u64, at: Rect, thread: Option<micro.Thread>) needs { Mac } {
+    let color: u32 = match thread {
+        .Some(t) => match t.status { .NeedsYou => ORANGE, .Failed => 0xFF3B30, .Unread => GREEN, .Working => 0x007AFF, .Idle => 0xFFFFFF }
+        .None => 0x8E8E93
+    }
+    let glow = match thread { .Some(t) => if t.status == micro.Status.Idle { 0.0 } else { 0.75 }, .None => 0.4 }
+    box(root, at, Box { top: color, bottom: color, alpha: 0.55, glow: color, glow_alpha: glow, glow_size: 5.0 })
+    let (words, help): (str, str) = match thread {
+        .Some(t) => (t.title.clone(), "${t.title} (${status_name(t.status)})")
+        .None => ("—", "No thread")
+    }
+    text(root, words, inset(at, 6.0), Text { size: 8.0, weight: SEMIBOLD, color: 0, alpha: 0.8, lines: 3, center: true, round: true })
+    press(root, target, AGENT + i.to_i64(), at, help, true)
+}
+
+pub fn status_name(s: micro.Status) -> str {
+    match s { .NeedsYou => "needsYou", .Failed => "failed", .Unread => "unread", .Working => "working", .Idle => "idle" }
+}
+
+priv fn key(root: Obj, target: Obj, tag: i64, at: Rect, picture: str, b: micro.Button, editing: micro.Editing) needs { Mac } {
+    let chosen = editing.key() == Option.Some(b.key.clone())
+    box(root, at, if chosen { Box { top: 0xDDB8F0, bottom: 0xCF9AEA, border: PURPLE, border_alpha: 1.0 } } else { Box { top: 0xFFFFFF, bottom: 0xD1D1D1 } })
+    icon(root, picture, part(at, 6.0, 28.0), 20.0, MEDIUM, rgb(0, 0.82))
+    text(root, key_label(b, editing), part(at, 35.0, 14.0), Text { size: if b.key == "mic" { 10.0 } else { 7.5 }, weight: SEMIBOLD, color: 0, alpha: 0.82, center: true, round: true })
+    press(root, target, tag, at, "Click to change the ${recased(b.name, false)} shortcut", true)
+}
+
+priv fn recased(words: str, upper: bool) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..words.len() {
+        let b = words.byte(i)
+        let (first, last): (u8, u8) = if upper { ('a', 'z') } else { ('A', 'Z') }
+        out.push_byte(if b >= first && b <= last { b ^ 0x20 } else { b })
+    }
+    out.to_str() ?? words.clone()
+}
+
+priv fn key_label(b: micro.Button, editing: micro.Editing) -> str {
+    let name = recased(b.name, true)
+    if editing.key() == Option.Some(b.key.clone()) {
+        match editing {
+            .Finding { .. } => return "PRESS $name"
+            .Recording { .. } => return "PRESS SHORTCUT"
+            .Confirming { .. } => return "PRESS $name TO SAVE"
+            .Stuck { .. } | .No => {}
+        }
+    }
+    match b.shortcut {
+        .Some(s) => if b.t3_only { "$name ${s.name()}" } else { s.name() }
+        .None => if b.key == micro.CODEX { "NEXT THREAD" } else { "PASS-THROUGH" }
+    }
+}
+
+priv fn card(root: Obj, target: Obj, m: micro.Mapper) needs { Mac } {
+    let chosen = m.editing.key()
+    box(root, rect(16.0, 450.0, W - 32.0, if chosen.is_some() { 88.0 } else { 58.0 }), Box { top: 0xF5F5F5, bottom: 0xF5F5F5, border: 0, border_alpha: 0.08, border_width: 1.0 })
+    let (picture, title): (str, str) = match m.editing {
+        .Finding { .. } => ("dot.radiowaves.left.and.right", "Identify the Micro button")
+        .Recording { .. } => ("keyboard", "Record a shortcut")
+        .Confirming { .. } => ("checkmark.circle", "Confirm on the Micro")
+        .Stuck { .. } => ("exclamationmark.circle", "macOS doesn't allow it yet")
+        .No => if m.message.is_some() { ("checkmark.circle.fill", "Mapping updated") } else { ("hand.tap", "Click a mappable key") }
+    }
+    icon(root, picture, rect(28.0, 462.0, 24.0, 32.0), 15.0, 0.0, rgb(PURPLE, 1.0))
+    text(root, title, rect(60.0, 459.0, W - 90.0, 15.0), Text { size: 11.5, weight: SEMIBOLD })
+    text(root, m.message.clone() ?? "Then press a keyboard shortcut and press the same physical button to save.", rect(60.0, 475.0, W - 88.0, 27.0), Text { size: 10.0, color: 0x808085, lines: 2 })
+    let .Some(chosen) = chosen else { return }
+    for b in m.buttons {
+        if b.key == chosen && b.shortcut.is_some() { small_button(root, target, CLEAR, "Clear mapping", rect(24.0, 510.0, 100.0, 18.0), 0xFF3B30) }
+    }
+    small_button(root, target, CANCEL, "Cancel", rect(W - 84.0, 510.0, 56.0, 18.0), 0x1D1D1F)
+}
+
+/// The Micro in 18 points, with a dot when it is there.
+pub fn menu_icon(connected: bool) -> Obj needs { Mac } {
+    let image = Mac.sized(Mac.alloc(class(c"NSImage")), move Size { w: 18.0, h: 18.0 })
+    Mac.lock_focus(image)
+    Mac.use_color(rgb(0, 1.0))
+    let shell = Mac.rounded(class(c"NSBezierPath"), move Rect { at: Point { x: 1.5, y: 1.5 }, size: Size { w: 15.0, h: 15.0 } }, 3.0, 3.0)
+    Mac.set_line_width(shell, 1.35)
+    Mac.stroke(shell)
+    for i in 0u64..4 { dab(4.0 + (i % 2).to_f64() * 5.0, 10.0 - (i / 2).to_f64() * 3.8, 3.0, 3.0, 0.7) }
+    dab(4.0, 2.6, 9.8, 2.2, 0.9)
+    if connected { dab(14.0, 2.2, 1.8, 1.8, 0.9) }
+    Mac.unlock_focus(image)
+    Mac.set_template(image, true)
+    Mac.set_about(image, ns(if connected { "Codex Micro connected" } else { "Codex Micro disconnected" }))
+    image
+}
+
+priv fn dab(x: f64, y: f64, w: f64, h: f64, r: f64) needs { Mac } {
+    Mac.fill(Mac.rounded(class(c"NSBezierPath"), move Rect { at: Point { x, y }, size: Size { w, h } }, r, r))
+}

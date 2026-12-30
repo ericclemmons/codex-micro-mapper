@@ -1,0 +1,11 @@
+/// The menu-bar app: macOS on one side, `micro` on the other.
+Package {
+    name: "app"
+    src: "."
+    entry: "app.main"
+    deps: [Dep { name: "micro" }, Dep { name: "objc", source: .Blood, allow_ffi: true }]
+    ffi: Ffi {
+        symbols: ["*", "_Block_copy"]
+        macos: Link { frameworks: ["AppKit", "IOKit", "ApplicationServices", "QuartzCore", "ServiceManagement"], libs: ["sqlite3"] }
+    }
+}
