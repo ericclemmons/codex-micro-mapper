@@ -51,6 +51,33 @@ make install
 open "$HOME/Applications/Codex Micro Mapper.app"
 ```
 
+## The Blood version
+
+`blood/` is the same app in [Blood](https://github.com/anomalyco/blood), on AppKit
+and IOKit directly. It has its own name and bundle id, so it installs nothing
+over the Swift app. Run one at a time: both would drive the same Micro.
+
+```sh
+blood/build.sh run     # build and start "Codex Micro Mapper Blood"
+blood/build.sh test    # check, tests, build
+".build/Codex Micro Mapper Blood.app/Contents/MacOS/mapper" --t3-keys
+```
+
+It needs Blood 0.0.26. `blood/micro` decides what happens and touches nothing;
+`blood/app` listens to macOS and does it. A local build is ad-hoc signed, so macOS
+asks for the permissions again after a rebuild. Set `CODESIGN_IDENTITY` to avoid that.
+
+What it must do is written in `domain/micro`: words, rules and scenes. The scenes
+play on the app's own binary (`mapper --play`), not on a copy.
+
+```sh
+pnpm install
+pnpm scenes     # every scene, on the built app
+pnpm orders     # random orders of everything that can happen, held to the rules
+pnpm mistakes   # 19 planted mistakes in the Blood code: each must be noticed
+pnpm prove      # the rules, proved on a small model of the app
+```
+
 ## Homebrew
 
 After the first signed release is published:

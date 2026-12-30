@@ -129,6 +129,4 @@ pub fn on_cursor(me: Obj, _cmd: Sel, _none: Option<Obj>) {
     } }
 }
 
-pub fn clicked_elsewhere(inbox: u64) {
-    let _ = std.hot.try_with_box_mut(inbox) { mut i: Inbox => i.notes.push(.ClickedElsewhere) }
-}
+pub fn clicked_elsewhere(inbox: u64) needs { Mac } { note(inbox, .ClickedElsewhere) }

@@ -17,5 +17,5 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 "$blood" build app.main -o "$app/Contents/MacOS/mapper"
 cp Info.plist "$app/Contents/Info.plist"
 cp ../Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-codesign --force --sign - "$app"
+codesign --force --sign "${CODESIGN_IDENTITY:--}" "$app"
 if [ "$1" = run ]; then open "$app"; fi

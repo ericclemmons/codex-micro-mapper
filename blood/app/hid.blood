@@ -38,7 +38,9 @@ pub fn record(inbox: u64) -> bool needs { Mac } {
         i.hyper = false
     }
     let source = Mac.tap_source(.None, tap, 0)
-    Mac.add_source(Mac.main_loop(), source, ns("kCFRunLoopCommonModes"))
+    // Not kCFRunLoopCommonModes: macOS knows that one by its address, and a string of ours has another.
+    Mac.add_source(Mac.main_loop(), source, default_mode())
+    Mac.add_source(Mac.main_loop(), source, ns("NSEventTrackingRunLoopMode"))
     Mac.release(source)
     Mac.enable_tap(tap, true)
     true
