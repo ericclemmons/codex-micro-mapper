@@ -34,7 +34,8 @@ final class MapperController: ObservableObject {
     private let listener = HIDListener()
     private let shortcutCapture = ShortcutCapture()
     // v1 held the Codex Desktop layout. A new key gives every Mac the T3 Code one.
-    private let mappingsKey = "buttonMappings.v2"
+    private let mappingsKey = "buttonMappings.v3"
+    private let mappingsKeyV2 = "buttonMappings.v2"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: mappingsKey),
@@ -42,6 +43,10 @@ final class MapperController: ObservableObject {
            !saved.isEmpty
         {
             mappings = ButtonMapping.addingMissingDefaults(to: saved)
+        } else if let data = UserDefaults.standard.data(forKey: mappingsKeyV2),
+                  let saved = try? JSONDecoder().decode([ButtonMapping].self, from: data)
+        {
+            mappings = ButtonMapping.addingMissingDefaults(to: ButtonMapping.fromV2(saved))
         } else {
             mappings = ButtonMapping.defaults
         }

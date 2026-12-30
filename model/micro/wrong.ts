@@ -22,7 +22,7 @@ const mistakes: ReadonlyArray<readonly [what: string, file: string, right: strin
   ["a thread is on two keys", "threads", "if has { continue }", "let _ = has"],
   ["keys move whenever you look at another thread", "threads", "kept = find(recent, was.id)", "let _ = was"],
   ["finished comes before failed", "threads", ".Failed => 1, .Unread => 2", ".Failed => 2, .Unread => 1"],
-  ["the Codex key stays on the open thread", "threads", "if Option.Some(t.id.clone()) != r.last && Option.Some(t.id.clone()) != open", "if t.id == \"\""],
+  ["the dial stays on the open thread", "threads", "if Option.Some(t.id.clone()) != r.last && Option.Some(t.id.clone()) != open", "if t.id == \"\""],
   ["going back forgets the way forward", "threads", "        r.position -= 1\n", "        r.position -= 1\n        r.history.truncate(r.position + 1)\n"],
   ["new things don't count as new", "threads", "{ let _ = r.jumps.remove(t.id) }", "{}"],
   ["the stick can change its mind", "stick", "        .Scrolling => .Scroll(y)", "        .Scrolling => if x.abs() > y.abs() { .Forward } else { .Scroll(y) }"],

@@ -207,10 +207,14 @@ priv fn face(root: Obj, target: Obj, m: micro.Mapper) needs { Mac } {
     press(root, target, 0, status, "Device status", false)
 
     let places = [cell(0.0, 2.0, 1.0), cell(1.0, 2.0, 1.0), cell(2.0, 2.0, 1.0), cell(3.0, 2.0, 1.0), cell(1.0, 3.0, 2.0), cell(3.0, 3.0, 1.0)]
-    let icons = ["globe", "terminal", "paintbrush", "square.and.pencil", "mic.fill", "brain.head.profile"]
+    let icons = ["globe", "terminal", "paintbrush", "square.and.pencil", "mic.fill", "return"]
     let known = micro.default_buttons()
     for i in 0..known.len() {
-        for b in m.buttons { if b.key == known[i].key { key(root, target, KEY + i.to_i64(), places[i], icons[i], b, m.editing) } }
+        for b in m.buttons {
+            if b.key != known[i].key { continue }
+            let picture = if b.key == micro.CODEX && b.shortcut.is_none() { "brain.head.profile" } else { icons[i] }
+            key(root, target, KEY + i.to_i64(), places[i], picture, b, m.editing)
+        }
     }
     text(root, "LET'S BUILD", rect(16.0, 412.0, W - 32.0, 13.0), Text { size: 9.0, weight: BOLD, color: 0, alpha: 0.42, center: true, round: true })
 }

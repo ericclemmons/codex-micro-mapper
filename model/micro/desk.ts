@@ -34,7 +34,7 @@ const status: Record<DoingNow, string> = { "needs you": "NeedsYou", failed: "Fai
 const angles = { right: 0, down: 0.25, left: 0.5, up: 0.75 } as const;
 
 const glyphs = [["⌃", 0x40000], ["⌥", 0x80000], ["⇧", 0x20000], ["⌘", 0x100000]] as const;
-const codes: Record<string, number> = { A: 0, S: 1, B: 11, "]": 30, "[": 33, J: 38, K: 40, N: 45 };
+const codes: Record<string, number> = { A: 0, S: 1, B: 11, "]": 30, "[": 33, J: 38, K: 40, N: 45, Return: 36 };
 type Shortcut = { readonly code: number; readonly mods: number };
 const nameOf = ({ code, mods }: Shortcut) => code === 58 ? "⌥" : glyphs.filter(([, bit]) => mods & bit).map(([glyph]) => glyph).join("") + (Object.keys(codes).find((name) => codes[name] === code) ?? `key ${code}`);
 const shortcutOf = (name: string): Shortcut => ({ code: codes[name.at(-1)!]!, mods: glyphs.reduce((all, [glyph, bit]) => name.includes(glyph) ? all | bit : all, 0) });
@@ -45,7 +45,7 @@ export class Desk {
   readonly facts: Fact[][] = [];
   #app: App; #ms = 1000; #front = "T3 Code"; #threads: Array<{ name: string; pin?: string; doing: DoingNow; visited: number }> = []; #clock = 100;
   #plugged = true; #lights: string[] = Array(6).fill("off"); #shown: string[] = []; #keys: string[] = Array(6).fill(nothing); #fingers = new Set<string>(); #held: Array<{ key: string; name: string }> = [];
-  #recordingFor?: string; #typed?: { key: string; name: string }; #chosen?: string; #taken = false; #shortcuts: Record<string, string> = { Browser: "⇧⌘J", Terminal: "⌘J", Settle: "⇧⌘S", New: "⌘N", Mic: "⌥", Codex: nothing }; #now: Fact[] = []; #comes: string[] = [];
+  #recordingFor?: string; #typed?: { key: string; name: string }; #chosen?: string; #taken = false; #shortcuts: Record<string, string> = { Browser: "⇧⌘J", Terminal: "⌘J", Settle: "⇧⌘S", New: "⌘N", Mic: "⌥", Codex: "Return" }; #now: Fact[] = []; #comes: string[] = [];
   constructor(app: App) { this.#app = app; }
 
   async start(threads: Readonly<Record<string, string>> = {}) {

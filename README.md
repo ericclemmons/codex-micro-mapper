@@ -15,8 +15,8 @@ device.
 | Key 3 | Settle the thread (`⌘⇧S`) |
 | Key 4 | New thread (`⌘N`) |
 | Mic (hold) | Holds Option, for Hex dictation. Turn on Hex's YOLO mode to send on release |
-| Codex | Next thread that needs you, failed, finished or is working. Repeat to rotate |
-| Dial | Turn right: same as Codex. Turn left: back through those jumps. Press: command palette |
+| Codex | Return, in any app |
+| Dial | Turn right: next thread that needs you, failed, finished or is working. Turn left: back through those jumps. Press: command palette |
 | Joystick | Up and down: scroll. Left and right: back and forward (`⌘[`, `⌘]`) |
 
 Lights: orange needs you, red failed, green finished and unread, blue working,
@@ -103,7 +103,7 @@ and Quit.
 4. Press the same physical Micro key to save.
 
 To remove a shortcut, click its key in the visualization and choose **Clear
-mapping**. The Codex key then goes back to jumping to the next thread; other keys do nothing.
+mapping**. The Codex key then jumps to the next waiting thread; other keys do nothing.
 
 ## Development
 

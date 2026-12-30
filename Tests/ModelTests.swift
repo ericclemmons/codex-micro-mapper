@@ -43,9 +43,15 @@ enum ModelTests {
         precondition(migratedMappings.contains(.newThread))
         precondition(migratedMappings.contains(.codex))
 
+        precondition(ButtonMapping.codex.shortcut?.displayName == "Return")
+        var oldCodex = ButtonMapping.codex
+        oldCodex.shortcut = nil
+        precondition(ButtonMapping.fromV2([.microphone, oldCodex]) == [.microphone, .codex])
+
         var customizedCodex = ButtonMapping.codex
         customizedCodex.actionID = "ACT11"
         customizedCodex.shortcut = controlA
+        precondition(ButtonMapping.fromV2([customizedCodex]) == [customizedCodex])
         let currentMappings = [.microphone, customizedCodex]
         let mergedMappings = ButtonMapping.addingMissingDefaults(to: currentMappings)
         precondition(mergedMappings.first(where: { $0.id == customizedCodex.id }) == customizedCodex)

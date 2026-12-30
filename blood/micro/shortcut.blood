@@ -12,6 +12,7 @@ pub struct Shortcut { pub code: u32, pub mods: u64 }
 
 /// Hex listens for Option being held on its own.
 pub const HOLD_OPTION: Shortcut = Shortcut { code: 58, mods: OPTION }
+pub const RETURN: Shortcut = Shortcut { code: 36, mods: 0 }
 pub const PALETTE: Shortcut = Shortcut { code: 40, mods: COMMAND }
 pub const BACK: Shortcut = Shortcut { code: 33, mods: COMMAND }
 pub const FORWARD: Shortcut = Shortcut { code: 30, mods: COMMAND }
@@ -80,7 +81,8 @@ pub fn default_buttons() -> Vec<Button> {
         button("settle", "Settle", "ACT08", .Some(Shortcut { code: 1, mods: COMMAND | SHIFT }), true),
         button("new", "New thread", "ACT09", .Some(Shortcut { code: 45, mods: COMMAND }), true),
         button("mic", "Microphone", "ACT10", .Some(HOLD_OPTION), false),
-        button(CODEX, "Codex", "ACT12", .None, false),
+        // Without a shortcut it goes to the next thread that waits.
+        button(CODEX, "Codex", "ACT12", .Some(RETURN), false),
     ]
 }
 
