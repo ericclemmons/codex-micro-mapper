@@ -123,7 +123,7 @@ struct MapperView: View {
                 GridRow {
                     statusLights
                     mappingKey(mapping(.microphone), icon: "mic.fill").gridCellColumns(2)
-                    mappingKey(mapping(.codex), icon: "brain.head.profile")
+                    mappingKey(mapping(.codex), icon: mapping(.codex).shortcut == nil ? "brain.head.profile" : "return")
                 }
             }
 

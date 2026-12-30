@@ -50,30 +50,30 @@ export const scenes: Readonly<Record<string, Scene>> = {
     story: [["press agent key 1", "nothing"], ["press agent key 4", "nothing"], ["press agent key 3", "Ada opens"]],
   },
 
-  // ── The Codex key and the dial ──
-  "The Codex key visits everything that waits, most urgent first, and then goes around": {
+  // ── The dial ──
+  "The dial visits everything that waits, most urgent first, and then goes around": {
     threads: { Home: "is idle", Busy: "is working", Done: "finished", Ask: "needs you" },
-    story: [["press Codex", "Ask opens"], ["press Codex", "Done opens"], ["press Codex", "Busy opens"], ["press Codex", "Ask opens"], ["press Codex", "Busy opens"]],
+    story: [["turn the dial right", "Ask opens"], ["turn the dial right", "Done opens"], ["turn the dial right", "Busy opens"], ["turn the dial right", "Ask opens"], ["turn the dial right", "Busy opens"]],
   },
   "A failure comes before what is finished": {
     threads: { Home: "is idle", Done: "finished", Oops: "failed" },
-    story: [["press Codex", "Oops opens"], ["press Codex", "Done opens"]],
+    story: [["turn the dial right", "Oops opens"], ["turn the dial right", "Done opens"]],
   },
   "Who needs you is found even without a key of their own": {
     threads: { A: "is idle", B: "is idle", C: "is idle", D: "is idle", Far: "needs you", Old: "finished" },
-    story: [["press Codex", "Far opens"]],
+    story: [["turn the dial right", "Far opens"]],
   },
   "A thread that has something new comes first again": {
     threads: { Home: "is idle", Ask: "needs you", Busy: "is working", Slow: "is working" },
-    story: [["press Codex", "Ask opens"], ["press Codex", "Busy opens"], ["press Codex", "Slow opens"], ["Busy: needs you"], ["press Codex", "Busy opens"], ["press Codex", "Ask opens"]],
+    story: [["turn the dial right", "Ask opens"], ["turn the dial right", "Busy opens"], ["turn the dial right", "Slow opens"], ["Busy: needs you"], ["turn the dial right", "Busy opens"], ["turn the dial right", "Ask opens"]],
   },
-  "The Codex key leaves the thread you are in, even if it needs you": {
+  "The dial leaves the thread you are in, even if it needs you": {
     threads: { Ask: "needs you", Busy: "is working" },
-    story: [["press Codex", "Busy opens"], ["press Codex", "Ask opens"]],
+    story: [["turn the dial right", "Busy opens"], ["turn the dial right", "Ask opens"]],
   },
-  "Nobody waits: the Codex key just brings T3 Code forward": {
+  "Nobody waits: the dial just brings T3 Code forward": {
     threads: { Home: "is idle", Bob: "is idle" },
-    story: [["another app comes forward"], ["press Codex", "T3 Code comes forward"]],
+    story: [["another app comes forward"], ["turn the dial right", "T3 Code comes forward"]],
   },
   "The dial goes back the way you came, and forward again": {
     threads: { Home: "is idle", Busy: "is working", Ask: "needs you" },
@@ -123,6 +123,12 @@ export const scenes: Readonly<Record<string, Scene>> = {
   },
   "Letting go counts, also in the middle of recording": {
     story: [["press Mic", "⌥ goes down"], ["click Terminal in the window", "nothing"], ["let go of Mic", "⌥ comes up"]],
+  },
+
+  // ── The Codex key ──
+  "The Codex key is Return, in any app": {
+    threads: { Home: "is idle", Ask: "needs you" },
+    story: [["press Codex", "Return goes down"], ["let go of Codex", "Return comes up"], ["another app comes forward"], ["press Codex", "Return goes down"], ["let go of Codex", "Return comes up"]],
   },
 
   // ── A new shortcut for a key ──

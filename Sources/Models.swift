@@ -28,6 +28,7 @@ struct ShortcutBinding: Codable, Equatable {
     static let newThread = ShortcutBinding(keyCode: 45, modifiers: command)
     static let back = ShortcutBinding(keyCode: 33, modifiers: command)
     static let forward = ShortcutBinding(keyCode: 30, modifiers: command)
+    static let returnKey = ShortcutBinding(keyCode: 36, modifiers: 0)
     static let commandPalette = ShortcutBinding(keyCode: 40, modifiers: command)
 
     var displayName: String {
@@ -116,15 +117,24 @@ struct ButtonMapping: Identifiable, Codable, Equatable {
         shortcut: .holdOption
     )
 
-    /// Without a shortcut this key jumps to the next waiting T3 Code thread.
+    /// Sends what you dictated. Without a shortcut this key jumps to the next waiting T3 Code thread.
     static let codex = ButtonMapping(
         id: UUID(uuidString: "9D096C90-A2E5-4CF5-BC23-8BF9FEC998AE")!,
         name: "Codex",
         actionID: "ACT12",
-        shortcut: nil
+        shortcut: .returnKey
     )
 
     static let defaults = [browser, terminal, settle, newThread, microphone, codex]
+
+    /// Up to v2 the Codex key had no shortcut out of the box. Everything else that was saved stays.
+    static func fromV2(_ mappings: [ButtonMapping]) -> [ButtonMapping] {
+        mappings.map { mapping in
+            var mapping = mapping
+            if mapping.id == codex.id, mapping.shortcut == nil { mapping.shortcut = .returnKey }
+            return mapping
+        }
+    }
 
     static func addingMissingDefaults(to mappings: [ButtonMapping]) -> [ButtonMapping] {
         mappings + defaults.filter { defaultMapping in
