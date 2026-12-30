@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
         with:
@@ -111,13 +111,13 @@ jobs:
             homepage \"https://github.com/ericclemmons/codex-micro-mapper\"
 
             depends_on arch: :arm64
-            depends_on macos: \">= :ventura\"
+            depends_on macos: :ventura
 
             app \"Codex Micro Mapper.app\"
 
-            postflight do
-              system_command \"/usr/bin/xattr\",
-                             args: [\"-dr\", \"com.apple.quarantine\", \"#{appdir}/Codex Micro Mapper.app\"]
+            postflight_steps do
+              run \"/usr/bin/xattr\",
+                  args: [\"-dr\", \"com.apple.quarantine\", \"{{appdir}}/Codex Micro Mapper.app\"]
             end
 
             zap trash: \"~/Library/Preferences/dev.eric.codex-micro-mapper.plist\"
