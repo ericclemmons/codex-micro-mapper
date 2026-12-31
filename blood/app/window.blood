@@ -4,7 +4,7 @@ namespace app
 const W: f64 = 440.0
 const H: f64 = 660.0
 
-/// What a click is about. The six agent keys and the six mappable keys count up from theirs.
+/// What a click is about. The agent keys and the keys that can have a shortcut count up from theirs.
 const QUIT: i64 = 1
 const ASK_INPUT: i64 = 2
 const ASK_ACCESS: i64 = 3
@@ -123,6 +123,8 @@ priv fn small_button(root: Obj, target: Obj, tag: i64, words: str, at: Rect, col
 /// The Micro on screen, and one key of it. Measured from a photo.
 const MICRO: f64 = 408.0
 const CAP: f64 = 72.0
+/// The first so many keys that can have a shortcut have a printed cap. The others are agent keys.
+const CAPS: u64 = 6
 const GAP: f64 = 5.0
 
 /// Around the middle of the Micro. `x` and `y` say how far off it is.
@@ -163,7 +165,7 @@ pub fn draw(root: Obj, target: Obj, m: micro.Mapper, access: Access) needs { Mac
 priv fn header(root: Obj, target: Obj, connected: bool) needs { Mac } {
     box(root, rect(14.0, 14.0, 38.0, 38.0), Box { top: 0xBF6BE8, bottom: PURPLE, corner: 10.0, border_width: 0.0 })
     icon(root, "command", rect(14.0, 14.0, 38.0, 38.0), 19.0, SEMIBOLD, rgb(0xFFFFFF, 1.0))
-    text(root, "Codex Micro Mapper · Blood", rect(63.0, 15.0, 300.0, 18.0), Text { size: 13.0, weight: BOLD })
+    text(root, "Codex Micro Mapper", rect(63.0, 15.0, 300.0, 18.0), Text { size: 13.0, weight: BOLD })
     let (words, color): (str, u32) = if connected { ("Micro connected", GREEN) } else { ("Waiting for Codex Micro", 0x808085) }
     text(root, words, rect(63.0, 33.0, 300.0, 16.0), Text { size: 10.5, color })
     icon(root, "power", rect(W - 42.0, 20.0, 26.0, 26.0), 13.0, MEDIUM, rgb(0x1D1D1F, 1.0))
@@ -211,7 +213,25 @@ priv fn face(root: Obj, target: Obj, m: micro.Mapper) needs { Mac } {
 
     knob(root, target, cell(0.0, 0.0, 1.0))
     let agents = [cell(1.0, 0.0, 1.0), cell(2.0, 0.0, 1.0), cell(0.0, 1.0, 1.0), cell(1.0, 1.0, 1.0), cell(2.0, 1.0, 1.0), cell(3.0, 1.0, 1.0)]
-    for i in 0..micro.AGENT_KEYS { agent(root, target, i, agents[i], m.keys[i]) }
+    let known = micro.default_buttons()
+    for i in 0..micro.AGENT_KEYS {
+        let words = match m.keys[i] { .Some(t) => t.title.clone(), .None => "" }
+        let help = match m.keys[i] { .Some(t) => "${t.title} (${status_name(t.status)})", .None => "No thread" }
+        let (tag, chosen) = (AGENT + i.to_i64(), false)
+        if i >= micro.WORKING_KEYS {
+            let nth = i - micro.WORKING_KEYS + CAPS
+            tag = KEY + nth.to_i64()
+            for b in m.buttons {
+                if b.key == known[nth].key {
+                    chosen = m.editing.key() == Option.Some(b.key.clone())
+                    if chosen || b.chat_key().is_none() { words = key_label(b, m.editing) }
+                    help = "$help. Click to change the ${recased(b.name, false)} shortcut"
+                }
+            }
+        }
+        agent(root, target, tag, agents[i], m.keys[i], words, help)
+        if chosen { box(root, agents[i], Box { top: PURPLE, bottom: PURPLE, alpha: 0.16, corner: 18.0, border: PURPLE, border_alpha: 1.0 }) }
+    }
 
     // A black cap on a bare circuit board.
     let stick = cell(3.0, 0.0, 1.0)
@@ -233,8 +253,7 @@ priv fn face(root: Obj, target: Obj, m: micro.Mapper) needs { Mac } {
 
     let places = [cell(0.0, 2.0, 1.0), cell(1.0, 2.0, 1.0), cell(2.0, 2.0, 1.0), cell(3.0, 2.0, 1.0), cell(1.0, 3.0, 2.0), cell(3.0, 3.0, 1.0)]
     let caps = ["grid", "terminal", "brush", "pencil", "mic", "send"]
-    let known = micro.default_buttons()
-    for i in 0..known.len() {
+    for i in 0..CAPS {
         for b in m.buttons { if b.key == known[i].key { key(root, target, KEY + i.to_i64(), places[i], caps[i], b, m.editing) } }
     }
 }
@@ -272,7 +291,7 @@ priv fn knob(root: Obj, target: Obj, at: Rect) needs { Mac } {
     press(root, target, 0, at, "Turn: next waiting thread, or back to the previous one. Press: command palette", false)
 }
 
-priv fn agent(root: Obj, target: Obj, i: u64, at: Rect, thread: Option<micro.Thread>) needs { Mac } {
+priv fn agent(root: Obj, target: Obj, tag: i64, at: Rect, thread: Option<micro.Thread>, words: str, help: str) needs { Mac } {
     let color: u32 = match thread {
         .Some(t) => match t.status { .NeedsYou => ORANGE, .Failed => 0xFF3B30, .Unread => GREEN, .Working => 0x007AFF, .Idle => 0xFFFFFF }
         .None => 0x8E8E93
@@ -282,12 +301,8 @@ priv fn agent(root: Obj, target: Obj, i: u64, at: Rect, thread: Option<micro.Thr
     box(root, at, Box { top: 0xF2F2F2, bottom: 0xDEDEDE, corner: 18.0, border_alpha: 0.9, border_width: 1.0, glow: if lit { color } else { 0x555555 }, glow_alpha: if lit { 0.6 } else { 0.25 }, glow_size: if lit { 6.0 } else { 3.0 } })
     if lit { glow(root, at, color) }
     box(root, inset(at, 4.0), Box { top: 0, bottom: 0, alpha: 0.0, corner: 14.0, border_alpha: 0.5, border_width: 1.5 })
-    let (words, help): (str, str) = match thread {
-        .Some(t) => (t.title.clone(), "${t.title} (${status_name(t.status)})")
-        .None => ("", "No thread")
-    }
     text(root, words, inset(at, 7.0), Text { size: 9.0, weight: SEMIBOLD, color: 0, alpha: 0.78, lines: 4, center: true })
-    press(root, target, AGENT + i.to_i64(), at, help, true)
+    press(root, target, tag, at, help, true)
 }
 
 /// Brightest in the middle.
@@ -360,7 +375,7 @@ priv fn key_label(b: micro.Button, editing: micro.Editing) -> str {
         }
     }
     match b.shortcut {
-        .Some(s) => if s == micro.HOLD_OPTION { "Hold to talk ⌥" } else if b.t3_only { "${b.name} ${s.name()}" } else { s.name() }
+        .Some(s) => if s == micro.HOLD_OPTION { "Hold to talk ⌥" } else if b.goes != micro.Goes.AnyApp { "${b.name} ${s.name()}" } else { s.name() }
         .None => if b.key == micro.CODEX { "Next thread" } else { "Nothing" }
     }
 }

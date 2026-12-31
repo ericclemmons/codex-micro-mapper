@@ -49,6 +49,11 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           rm cert.p12
 
+      - name: Install Blood
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: Scripts/install-blood.sh
+
       - name: Build signed release
         run: make release CODESIGN_IDENTITY="Developer ID Application"
 
@@ -111,7 +116,7 @@ jobs:
             homepage \"https://github.com/ericclemmons/codex-micro-mapper\"
 
             depends_on arch: :arm64
-            depends_on macos: :ventura
+            depends_on macos: :sequoia
 
             app \"Codex Micro Mapper.app\"
 

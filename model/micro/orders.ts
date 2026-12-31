@@ -6,20 +6,21 @@ import { App, Desk } from "./desk.ts";
 
 const orders = Number(process.argv[2] ?? 4000), started = Date.now();
 const random = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const doings = ["needs you", "failed", "finished", "is working", "is idle"], keys = ["Browser", "Terminal", "Settle", "New", "Mic", "Codex"], names = ["Ada", "Bob", "Cid", "Dan", "Eve", "Fay", "Gus", "Hal"];
+const doings = ["needs you", "failed", "finished", "is working", "is idle"], keys = ["Browser", "Terminal", "Settle", "New", "Mic", "Codex"], chats = [3, 4, 5, 6].map((nth) => `agent key ${nth}`), names = ["Ada", "Bob", "Cid", "Dan", "Eve", "Fay", "Gus", "Hal"];
 const story = (seed: number) => {
   const next = random(seed), pick = <A>(list: ReadonlyArray<A>) => list[Math.floor(next() * list.length)]!;
   const threads = Object.fromEntries(names.filter(() => next() < 0.6).map((name) => [name, `${next() < 0.3 ? "pinned, " : ""}${pick(doings)}`]));
   const key = () => pick(next() < 0.5 ? ["Mic", "Terminal"] : keys);
+  const any = () => next() < 0.25 ? pick(chats) : key();
   const does: Array<() => string> = [
     () => `press ${key()}`, () => `press ${key()}`, () => `press ${key()}`, () => `let go of ${key()}`, () => `let go of ${key()}`, () => `press agent key ${1 + Math.floor(next() * 6)}`,
     () => pick(["turn the dial right", "turn the dial left", "press the dial", "twist the dial right"]), () => `push the stick ${pick(["up", "down", "left", "right"])}`,
-    () => pick(["let go of the stick", "roll the stick around"]), () => `click ${key()} in the window`, () => `click ${key()} in the window`, () => `type ${pick(["⌃A", "⌥B", "⌃A", "Escape"])}`, () => `type ${pick(["⌃A", "⌥B"])}`,
+    () => pick(["let go of the stick", "roll the stick around"]), () => `click ${any()} in the window`, () => `click ${any()} in the window`, () => `type ${pick(["⌃A", "⌥B", "⌃A", "Escape"])}`, () => `type ${pick(["⌃A", "⌥B"])}`,
     () => pick(["click Clear", "close the window"]), () => pick(["T3 Code comes forward", "another app comes forward"]), () => pick(["unplug the Micro", "plug the Micro in", "plug the Micro in"]),
     () => `${pick(names)}: ${pick(doings)}`, () => `${pick(names)} is settled`,
   ];
   // Now and then somebody records a shortcut, or nearly does.
-  const record = () => { const mine = key(); return [`click ${mine} in the window`, `type ${pick(["⌃A", "⌥B"])}`, `press ${next() < 0.7 ? mine : key()}`].flatMap((step) => next() < 0.15 ? [] : next() < 0.15 ? [pick(does)(), step] : [step]); };
+  const record = () => { const mine = any(); return [`click ${mine} in the window`, `type ${pick(["⌃A", "⌥B"])}`, `press ${next() < 0.7 ? mine : any()}`].flatMap((step) => next() < 0.15 ? [] : next() < 0.15 ? [pick(does)(), step] : [step]); };
   return { threads, steps: Array.from({ length: 4 + Math.floor(next() * 32) }, () => next() < 0.12 ? record() : [pick(does)()]).flat() };
 };
 type Story = ReturnType<typeof story>;

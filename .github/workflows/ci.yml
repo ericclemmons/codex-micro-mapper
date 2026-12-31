@@ -10,43 +10,18 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
-      - name: Test
-        run: make test
-      - name: Build app
-        run: make app
-      - name: Verify app bundle
-        run: |
-          codesign --verify --deep --strict ".build/Codex Micro Mapper.app"
-          test -f ".build/Codex Micro Mapper.app/Contents/Resources/AppIcon.icns"
-
-  blood:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v5
       - name: Install Blood
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: "0.0.26"
-        run: |
-          cd "$RUNNER_TEMP"
-          file="blood-$VERSION-macos-arm64.tar.gz"
-          gh release download "v$VERSION" --repo anomalyco/blood --pattern "$file" --pattern SHA256SUMS.txt
-          grep " $file\$" SHA256SUMS.txt | shasum -a 256 --check
-          mkdir -p "$HOME/.blood/toolchains/v$VERSION"
-          tar -xzf "$file" -C "$HOME/.blood/toolchains/v$VERSION"
-      - name: Check, test and build
-        run: blood/build.sh test
+        run: Scripts/install-blood.sh
       - uses: actions/setup-node@v7
         with:
           node-version: 26
       - name: Install the domain's packages
         run: npx --yes pnpm@12.14.0 install --frozen-lockfile
-      - name: Scenes, orders and types
+      - name: Build, scenes, orders, planted mistakes and proofs
+        run: make test
+      - name: Verify app bundle
         run: |
-          node model/micro/scenes.ts
-          node model/micro/orders.ts
-          npx tsc -p .
-      - name: Planted mistakes
-        run: node model/micro/wrong.ts
-      - name: Prove the rules
-        run: node model/micro/prove.ts
+          codesign --verify --deep --strict ".build/Codex Micro Mapper.app"
+          test -f ".build/Codex Micro Mapper.app/Contents/Resources/AppIcon.icns"

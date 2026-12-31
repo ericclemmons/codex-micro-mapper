@@ -15,7 +15,7 @@ export const dark = "dark";
 
 // ── What can happen ─────────────────────────────────────────────────────────
 
-// To one of the six keys that can have a shortcut:
+// To one of the keys that can have a shortcut:
 export class Pressed extends Domain.Event("Pressed", {}) {}
 export class LetGo extends Domain.Event("LetGo", {}) {}
 /** The Mac sees its shortcut go down, and come up again. */

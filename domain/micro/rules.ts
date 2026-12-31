@@ -2,7 +2,8 @@
 // what they like as long as it keeps to this. To change what the Mapper does, change it here first.
 //
 //   a key         one of the six in the bottom two rows. It has a shortcut, and you can give it another one
-//   an agent key  one of the six above them. It shows a T3 Code thread, and opens it. The lower four do that with ⌘1 to ⌘4
+//   an agent key  one of the six above them. It shows a T3 Code thread, and opens it. The lower four are keys as well:
+//                 their shortcuts are ⌘1 to ⌘4, and with another one they show no thread
 //   recording     somebody clicked a key in the window, and the next shortcut they type is meant for it
 //
 // scenes.ts says which thread comes next. Not in here: the bytes the Micro sends, T3 Code's database, how the window looks.
@@ -30,7 +31,8 @@ export const together = {
   "No thread is on two keys in the same row": ({ one, other }) => when(one.thread !== nothing && sameRow(one, other), one.thread !== other.thread),
 } satisfies RulesAbout<Together>;
 
-const sameRow = (one: AgentKey, other: AgentKey) => (Number(one.id) <= 2) === (Number(other.id) <= 2);
+const isOnTop = (key: AgentKey) => key.id === "1" || key.id === "2";
+const sameRow = (one: AgentKey, other: AgentKey) => isOnTop(one) === isOnTop(other);
 
 // ── What must be able to happen: code that does nothing keeps all the rules above ──
 

@@ -4,6 +4,8 @@
 type Doing = "needs you" | "failed" | "finished" | "is working" | "is idle";
 type Thread = Doing | `pinned, ${Doing}`;
 type Key = "Browser" | "Terminal" | "Settle" | "New" | "Mic" | "Codex";
+/** Agent keys that can have a shortcut too. */
+type Chat = `agent key ${3 | 4 | 5 | 6}`;
 type App = "T3 Code" | "another app";
 
 type Does =
@@ -11,7 +13,7 @@ type Does =
   | "turn the dial right" | "turn the dial left" | "press the dial"
   | "twist the dial right"            // five ticks at once
   | `push the stick ${"up" | "down" | "left" | "right"}` | "roll the stick around" | "let go of the stick"
-  | `click ${Key} in the window` | "click Clear" | "close the window"
+  | `click ${Key | Chat} in the window` | "click Clear" | "close the window"
   | `type ${string}`                  // on the Mac's own keyboard
   | `${App} comes forward`
   | "unplug the Micro" | "plug the Micro in"
@@ -22,7 +24,7 @@ type Comes =
   | `${string} opens` | "T3 Code comes forward"
   | `T3 Code gets ${string}` | `T3 Code scrolls ${"up" | "down"}`
   | `${string} goes down` | `${string} comes up`
-  | `${Key} is now ${string}`;
+  | `${Key | Chat} is now ${string}`;
 /** Everything that comes of it, in order. */
 type Story = ReadonlyArray<readonly [Does, ...Comes[]]>;
 type Scene = {
@@ -67,6 +69,17 @@ export const scenes: Readonly<Record<string, Scene>> = {
   "A lower key doesn't end up as the shortcut you record": {
     threads: { Ada: "is idle" },
     story: [["click Terminal in the window"], ["press agent key 3", "nothing"], ["close the window"], ["press agent key 3", "T3 Code gets ⌘1"]],
+  },
+
+  "A lower key can have another shortcut, for any app, and then shows no thread": {
+    threads: { Ada: "is idle", Bob: "finished" },
+    story: [["click agent key 3 in the window", "nothing"], ["type ⌃A", "nothing"], ["press agent key 3", "agent key 3 is now ⌃A"], ["another app comes forward"], ["press agent key 3", "⌃A goes down", "⌃A comes up"]],
+    keys: ["nothing", "nothing", "nothing", "Bob", "nothing", "nothing"],
+  },
+  "With its own shortcut back, it is a sidebar chat again": {
+    threads: { Ada: "is idle", Bob: "is idle" },
+    story: [["click agent key 3 in the window"], ["click Clear", "agent key 3 is now nothing"], ["press agent key 3", "nothing"], ["click agent key 3 in the window"], ["type ⌘1"], ["press agent key 3", "agent key 3 is now ⌘1"], ["another app comes forward"], ["press agent key 3", "T3 Code comes forward", "T3 Code gets ⌘1"]],
+    keys: ["nothing", "nothing", "Ada", "Bob", "nothing", "nothing"],
   },
 
   // ── The dial ──

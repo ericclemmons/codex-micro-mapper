@@ -64,7 +64,7 @@ test "a key nobody had saved yet gets its default, the others stay" {
     mine.control = .Some("ACT11")
     mine.shortcut = .Some(PALETTE)
     let all = with_missing([mine.clone()])
-    assert all.len() == 6 && all[0] == mine
+    assert all.len() == 10 && all[0] == mine
     let same = std.json.decode<Vec<Button>>(std.json.encode(all))?
     assert same == all
 }

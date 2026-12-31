@@ -2,7 +2,12 @@
 
 A small native macOS menu-bar app that maps vendor-specific Codex Micro button
 events to ordinary keyboard shortcuts without taking exclusive control of the
-device.
+device. It is written in [Blood](https://github.com/anomalyco/blood), on AppKit and
+IOKit directly.
+
+The lower four agent keys and the six keys below them are keyboard shortcuts you can
+change. Out of the box they are set up for T3 Code. The top two agent keys, the dial and
+the joystick are fixed.
 
 ## T3 Code
 
@@ -26,7 +31,7 @@ forward instead of typing into that app.
 Thread state is polled read-only from `~/.t3/userdata/statev2.sqlite`. That
 schema is private to T3 Code and can change in any update. Only threads on this
 Mac are listed. `make t3-keys` prints what each agent key shows. The lower four
-always press `⌘1` through `⌘4`, so T3 Code decides what opens. Their lights and
+only press `⌘1` through `⌘4`, so T3 Code decides what opens. Their lights and
 titles are read from the database and can differ if you drag or group chats in
 the sidebar, have drafts, turn off its Working section or filter it to a project.
 
@@ -37,46 +42,32 @@ Quit the ChatGPT app while using this. It drives the same lights and keys.
 - Shows Codex Micro connection and permission status.
 - Captures shortcuts without triggering global-hotkey apps while recording.
 - Saves a mapping only after confirmation from the physical Micro button.
-- Lets you remap all six keys across the bottom two rows.
+- Lets you remap the lower four agent keys and all six keys across the bottom two rows.
 - Can register itself to launch at login.
 
 ## Build and run
 
-The installed Command Line Tools currently contain a Swift 6.3.3 compiler and
-a mismatched macOS 26.5 SDK. The Makefile deliberately uses the compatible
-macOS 15.4 SDK.
+It needs macOS 15 and Blood 0.0.26, which `Scripts/install-blood.sh` installs.
 
 ```sh
-make test
-make app
-make install
-open "$HOME/Applications/Codex Micro Mapper.app"
-```
-
-## The Blood version
-
-`blood/` is the same app in [Blood](https://github.com/anomalyco/blood), on AppKit
-and IOKit directly. It has its own name and bundle id, so it installs nothing
-over the Swift app. Run one at a time: both would drive the same Micro.
-
-```sh
-blood/build.sh run     # build and start "Codex Micro Mapper Blood"
-blood/build.sh test    # check, tests, build
-".build/Codex Micro Mapper Blood.app/Contents/MacOS/mapper" --t3-keys
-```
-
-It needs Blood 0.0.26. `blood/micro` decides what happens and touches nothing;
-`blood/app` listens to macOS and does it. A local build is ad-hoc signed, so macOS
-asks for the permissions again after a rebuild. Set `CODESIGN_IDENTITY` to avoid that.
-
-What it must do is written in `domain/micro`: words, rules and scenes. The scenes
-play on the app's own binary (`mapper --play`), not on a copy.
-
-```sh
+Scripts/install-blood.sh
 pnpm install
+make app
+make test
+open ".build/Codex Micro Mapper.app"
+```
+
+Quit the installed app first: both would drive the same Micro. A local build is ad-hoc
+signed, so macOS asks for the permissions again. Don't copy it over the one from Homebrew.
+
+`blood/micro` decides what happens and touches nothing; `blood/app` listens to macOS
+and does it. What it must do is written in `domain/micro`: words, rules and scenes. They
+are checked on the app's own binary (`--play`), not on a copy.
+
+```sh
 pnpm scenes     # every scene, on the built app
 pnpm orders     # random orders of everything that can happen, held to the rules
-pnpm mistakes   # 19 planted mistakes in the Blood code: each must be noticed
+pnpm mistakes   # planted mistakes in the Blood code: each must be noticed
 pnpm prove      # the rules, proved on a small model of the app
 ```
 
@@ -97,9 +88,10 @@ Use the buttons in the app to open the corresponding System Settings pages.
 You can also right-click the menu-bar icon for permission links, launch-at-login,
 and Quit.
 
-## Map a bottom key
+## Change a shortcut
 
-1. Click any key in the bottom two rows of the device visualization.
+1. Click one of the lower four agent keys, or any key in the bottom two rows of the
+   device visualization.
 2. If prompted, press that physical Micro key so Mapper can identify it.
 3. Press the keyboard shortcut to record it.
 4. Press the same physical Micro key to save.
@@ -107,16 +99,10 @@ and Quit.
 To remove a shortcut, click its key in the visualization and choose **Clear
 mapping**. The Codex key then jumps to the next waiting thread; other keys do nothing.
 
-## Development
+The new shortcut goes to whatever app is in front. An agent key with another shortcut
+shows no chat and stays dark. To undo a change, record the key's own shortcut again.
 
-```sh
-make clean
-make test
-make app
-```
-
-The app is ad-hoc signed for local use. Rebuilding at the same installed path
-may require macOS to confirm permissions again.
+## Releases
 
 Tagged GitHub releases are Developer-ID signed and notarized. The release
 workflow publishes `Codex-Micro-Mapper.zip` and updates
