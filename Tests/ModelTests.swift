@@ -102,12 +102,18 @@ enum ModelTests {
         precondition(first.map { $0?.id } == ["b", nil, "p1", "p2", "p3", "d"])
 
         // The top row shows working threads; the second row mirrors the current
-        // first four non-working sidebar threads.
+        // first four sidebar threads.
         let second = T3Slots.assign(pins + [
             thread("a", .idle, at: "8"), thread("b", .idle, at: "4"),
             thread("d", .idle, at: "6"), thread("e", .working, at: "7"),
         ], previous: first.map { $0?.id })
         precondition(second.map { $0?.id } == ["e", nil, "p1", "p2", "p3", "a"])
+
+        let duplicatedWorking = T3Slots.assign([
+            thread("work", .working, at: "9"), thread("ask", .needsYou, at: "8"),
+            thread("done", .unread, at: "7"), thread("idle", .idle, at: "6"),
+        ], previous: [])
+        precondition(duplicatedWorking.map { $0?.id } == ["work", nil, "work", "ask", "done", "idle"])
 
         // Repeated presses visit everything waiting, not just the most urgent two.
         var rotation = T3Rotation()

@@ -41,7 +41,7 @@ enum T3Slots {
     static let count = 6
 
     /// Keys 0-1 show the first two working threads in sidebar order.
-    /// Keys 2-5 show the first four non-working threads in sidebar order.
+    /// Keys 2-5 mirror the first four chats in sidebar order.
     static func assign(_ threads: [T3Thread], previous _: [String?]) -> [T3Thread?] {
         let pinned = threads.filter { $0.pinOrder != nil }
             .sorted { ($0.pinOrder ?? "", $0.id) < ($1.pinOrder ?? "", $1.id) }
@@ -49,8 +49,7 @@ enum T3Slots {
         let visible = pinned + recent
         let working = visible.filter { $0.status == .working }
         let top = (0..<2).map { $0 < working.count ? working[$0] : nil }
-        let sidebar = visible.filter { $0.status != .working }
-        return top + (0..<4).map { $0 < sidebar.count ? sidebar[$0] : nil }
+        return top + (0..<4).map { $0 < visible.count ? visible[$0] : nil }
     }
 }
 

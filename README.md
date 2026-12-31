@@ -9,7 +9,7 @@ device.
 | Control | Does |
 |---|---|
 | Top 2 agent keys | The first two working threads |
-| Lower 4 agent keys | The first four non-working chats in the sidebar |
+| Lower 4 agent keys | The first four chats in the sidebar, like ⌘1 through ⌘4 |
 | Row of four, key 1 | Toggle the browser side panel (`⌘⇧J`) |
 | Key 2 | Toggle the terminal drawer (`⌘J`) |
 | Key 3 | Settle the thread (`⌘⇧S`) |
