@@ -30,7 +30,8 @@ export const together = {
   "No thread is on two keys in the same row": ({ one, other }) => when(one.thread !== nothing && sameRow(one, other), one.thread !== other.thread),
 } satisfies RulesAbout<Together>;
 
-const sameRow = (one: AgentKey, other: AgentKey) => (Number(one.id) <= 2) === (Number(other.id) <= 2);
+const isOnTop = (key: AgentKey) => key.id === "1" || key.id === "2";
+const sameRow = (one: AgentKey, other: AgentKey) => isOnTop(one) === isOnTop(other);
 
 // ── What must be able to happen: code that does nothing keeps all the rules above ──
 

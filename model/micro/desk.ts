@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { dark, nothing, type Doing } from "../../domain/micro/words.ts";
 
-export const binary = process.env.MAPPER ?? fileURLToPath(new URL("../../.build/Codex Micro Mapper Blood.app/Contents/MacOS/mapper", import.meta.url));
+export const binary = process.env.MAPPER ?? fileURLToPath(new URL("../../.build/Codex Micro Mapper.app/Contents/MacOS/Codex Micro Mapper", import.meta.url));
 
 /** The app itself, as `mapper --play`. */
 export class App {

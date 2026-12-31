@@ -3,7 +3,8 @@ namespace app
 
 const POLL_MS: u64 = 1000
 const FRAME_MS: u64 = 16
-const SAVED: str = "buttonMappings.v2"
+/// The app was in Swift before, and saved its keys in another form under `buttonMappings`.
+const SAVED: str = "buttons.v1"
 
 struct App {
     mapper: micro.Mapper
@@ -102,7 +103,7 @@ fn run(args: Vec<str>) -> u8 needs { Mac, objc.BlockRuntime, Sqlite, std.Unsafe,
     Mac.set_tag(button, MENU_BAR)
     // Left and right button, when they come up.
     let _ = Mac.act_on(button, (1 << 2) | (1 << 4))
-    Mac.set_help(button, ns("Codex Micro Mapper (Blood)"))
+    Mac.set_help(button, ns("Codex Micro Mapper"))
 
     let root = Mac.framed(Mac.alloc(class(c"NSView")), move Rect { at: Point { x: 0.0, y: 0.0 }, size: Size { w: W, h: H } })
     Mac.wants_layer(root, true)

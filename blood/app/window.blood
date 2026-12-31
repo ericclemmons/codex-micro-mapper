@@ -163,7 +163,7 @@ pub fn draw(root: Obj, target: Obj, m: micro.Mapper, access: Access) needs { Mac
 priv fn header(root: Obj, target: Obj, connected: bool) needs { Mac } {
     box(root, rect(14.0, 14.0, 38.0, 38.0), Box { top: 0xBF6BE8, bottom: PURPLE, corner: 10.0, border_width: 0.0 })
     icon(root, "command", rect(14.0, 14.0, 38.0, 38.0), 19.0, SEMIBOLD, rgb(0xFFFFFF, 1.0))
-    text(root, "Codex Micro Mapper · Blood", rect(63.0, 15.0, 300.0, 18.0), Text { size: 13.0, weight: BOLD })
+    text(root, "Codex Micro Mapper", rect(63.0, 15.0, 300.0, 18.0), Text { size: 13.0, weight: BOLD })
     let (words, color): (str, u32) = if connected { ("Micro connected", GREEN) } else { ("Waiting for Codex Micro", 0x808085) }
     text(root, words, rect(63.0, 33.0, 300.0, 16.0), Text { size: 10.5, color })
     icon(root, "power", rect(W - 42.0, 20.0, 26.0, 26.0), 13.0, MEDIUM, rgb(0x1D1D1F, 1.0))
