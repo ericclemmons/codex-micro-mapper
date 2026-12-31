@@ -9,7 +9,7 @@ pub enum Heard {
     Connected { yes: bool }
     /// T3 Code's threads, read once a second.
     Threads { all: Vec<Thread> }
-    /// A click on one of the six keys in the window, or on an agent key.
+    /// A click in the window: on a key that can have a shortcut, or on an agent key that shows what is working.
     ClickedKey { key: str }
     ClickedAgent { at: u64 }
     /// The keyboard shortcut to use, or that there is no way to hear one.
@@ -119,6 +119,20 @@ priv fn lights(m: Mapper, mut out: Vec<Do>) {
     out.push(.Lights(move all))
 }
 
+/// Puts the threads on the agent keys, and lights them up if that changes anything.
+priv fn show(mut m: Mapper, again: bool, mut out: Vec<Do>) {
+    let all = assign(m.threads, m.keys)
+    let keys: Vec<Option<Thread>> = []
+    for i in 0..all.len() {
+        let mine = i < WORKING_KEYS
+        for b in m.buttons { if b.chat_key() == Option.Some(i) { mine = true } }
+        keys.push(if mine { all[i].clone() } else { .None })
+    }
+    let changed = keys != m.keys
+    m.keys = move keys
+    if changed || again { lights(m, mut out) }
+}
+
 priv fn open(id: Option<str>, mut out: Vec<Do>) {
     match id { .Some(id) => out.push(.OpenThread(id.clone())), .None => out.push(.ShowT3) }
 }
@@ -147,7 +161,7 @@ pub fn Mapper.hear(mut m: Mapper, now: Now, move what: Heard) -> Vec<Do> {
     let out: Vec<Do> = []
     match move what {
         .Key { id, down } => {
-            if id.starts_with("AG") || id.starts_with("ENC") {
+            if id == "AG00" || id == "AG01" || id.starts_with("ENC") {
                 if down { fixed(mut m, now, id, mut out) }
             } else if down {
                 pressed(mut m, now, id, mut out)
@@ -169,21 +183,18 @@ pub fn Mapper.hear(mut m: Mapper, now: Now, move what: Heard) -> Vec<Do> {
             lights(m, mut out)
         }
         .Threads(all) => {
-            let keys = assign(all, m.keys)
             m.rotation.observe(all)
             m.threads = move all
             m.polls += 1
-            let changed = keys != m.keys
-            m.keys = move keys
             // Once in a while anyway: the Micro forgets its lights when it sleeps.
-            if changed || m.polls % 15 == 0 { lights(m, mut out) }
+            show(mut m, m.polls % 15 == 0, mut out)
         }
         .ClickedKey(key) => {
             let again = m.editing.key() == Option.Some(key.clone())
             stop(mut m, mut out)
             if !again { edit(mut m, key, mut out) }
         }
-        .ClickedAgent(at) => jump(mut m, now, at, mut out)
+        .ClickedAgent(at) => jump(mut m, at, mut out)
         .Recorded(shortcut) => {
             // Give the keyboard back first, whatever else is going on.
             out.push(.StopRecording)
@@ -208,13 +219,14 @@ pub fn Mapper.hear(mut m: Mapper, now: Now, move what: Heard) -> Vec<Do> {
             m.buttons[i].shortcut = .None
             m.message = .Some("Mapping cleared.")
             out.push(.Save(m.buttons.clone()))
+            show(mut m, false, mut out)
         }
         .Frame => frame(mut m, now, mut out)
     }
     out
 }
 
-/// The agent keys and the dial always do the same.
+/// The top two agent keys and the dial always do the same.
 priv fn fixed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
     if id == "ENC_CLK" { tap(PALETTE, now, mut out) }
     else if id == "ENC_CW" || id == "ENC_CC" {
@@ -225,23 +237,16 @@ priv fn fixed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
         else if m.rotation.back(m.threads) is .Some(back) { out.push(.OpenThread(back.clone())) }
     } else if id.starts_with("AG") {
         let digits: view str = id[2..id.len()]
-        jump(mut m, now, std.num.parse_u64(digits) ?? AGENT_KEYS, mut out)
+        jump(mut m, std.num.parse_u64(digits) ?? AGENT_KEYS, mut out)
     }
 }
 
-/// The first two open their thread. The lower four press ⌘1 to ⌘4, whatever they show.
-priv fn jump(mut m: Mapper, now: Now, at: u64, mut out: Vec<Do>) {
-    if at >= m.keys.len() { return }
-    // A recording would take the ⌘1 for itself.
-    if at >= WORKING_KEYS && m.editing is .Recording { .. } { return }
+priv fn jump(mut m: Mapper, at: u64, mut out: Vec<Do>) {
+    if at >= WORKING_KEYS { return }
     m.later = .None
-    let id = m.keys[at].clone().map({ move t => t.id })
-    if id is .Some(id) { m.rotation.jumped(id, m.threads) }
-    if at >= WORKING_KEYS {
-        let shortcut = sidebar_chat(at - WORKING_KEYS)
-        tap(shortcut, now, mut out)
-        if !now.t3_in_front { m.later = .Some(Later { shortcut, until_ms: now.ms + 2000 }) }
-    } else if id is .Some(id) { out.push(.OpenThread(id.clone())) }
+    let .Some(id) = m.keys[at].clone().map({ move t => t.id }) else { return }
+    m.rotation.jumped(id, m.threads)
+    out.push(.OpenThread(id.clone()))
 }
 
 priv fn pressed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
@@ -261,24 +266,34 @@ priv fn pressed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
             let .Some(i) = button_at(m, key) else { return }
             if m.buttons[i].control != Option.Some(id.clone()) { return }
             m.buttons[i].shortcut = .Some(shortcut)
-            m.buttons[i].t3_only = false
+            m.buttons[i].goes = goes_for(key, shortcut)
             stop(mut m, mut out)
             m.message = .Some("Saved ${shortcut.name()}.")
             out.push(.Save(m.buttons.clone()))
+            show(mut m, false, mut out)
             return
         }
         .Recording { .. } | .Stuck { .. } => return
     }
+    m.later = .None
     let .Some(i) = button_of(m, id) else { return }
     let .Some(shortcut) = m.buttons[i].shortcut else {
         if m.buttons[i].key == CODEX { open(m.rotation.forward(m.keys, m.threads), mut out) }
         return
     }
-    if m.buttons[i].t3_only { tap(shortcut, now, mut out) }
-    else {
-        let_go(mut m, id, mut out)
-        m.held.push(Held { id: id.clone(), shortcut })
-        out.push(.Type { shortcut, down: true })
+    match m.buttons[i].goes {
+        .T3 => tap(shortcut, now, mut out)
+        .T3AtOnce => {
+            // So that the dial can go back over it.
+            if m.buttons[i].chat_key() is .Some(at) && m.keys[at].clone() is .Some(t) { m.rotation.jumped(t.id, m.threads) }
+            tap(shortcut, now, mut out)
+            if !now.t3_in_front { m.later = .Some(Later { shortcut, until_ms: now.ms + 2000 }) }
+        }
+        .AnyApp => {
+            let_go(mut m, id, mut out)
+            m.held.push(Held { id: id.clone(), shortcut })
+            out.push(.Type { shortcut, down: true })
+        }
     }
 }
 

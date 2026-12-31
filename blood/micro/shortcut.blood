@@ -1,4 +1,4 @@
-/// Keyboard shortcuts, the six keys that can have one, and what they are called.
+/// Keyboard shortcuts, the ten keys that can have one, and what they are called.
 namespace micro
 
 pub const SHIFT: u64 = 0x2_0000
@@ -59,34 +59,59 @@ pub fn key_name(code: u32) -> str {
     if named == "" { "Key $code" } else { named.clone() }
 }
 
+/// Which app a shortcut is for.
+@derive(Copy, Eq, Show, std.Json)
+pub enum Goes {
+    AnyApp
+    /// When another app is in front, a press only brings T3 Code forward.
+    T3
+    /// The same, and then T3 Code gets the shortcut too.
+    T3AtOnce
+}
+
 @derive(Eq, Show, std.Json)
 pub struct Button {
-    /// Never changes. The Swift app calls it `id`.
+    /// Never changes.
     pub key: str
     pub name: str
     /// What the Micro calls it, once somebody has pressed it.
     pub control: Option<str>
     pub shortcut: Option<Shortcut>
-    /// Only for T3 Code: when another app is in front, it brings T3 Code forward instead.
-    pub t3_only: bool
+    pub goes: Goes
 }
 
-priv fn button(key: str, name: str, control: str, shortcut: Option<Shortcut>, t3_only: bool) -> Button {
-    Button { key: key.clone(), name: name.clone(), control: .Some(control.clone()), shortcut, t3_only }
+priv fn button(key: str, name: str, control: str, shortcut: Option<Shortcut>, goes: Goes) -> Button {
+    Button { key: key.clone(), name: name.clone(), control: .Some(control.clone()), shortcut, goes }
 }
 
 pub const CODEX: str = "codex"
 
 pub fn default_buttons() -> Vec<Button> {
     [
-        button("browser", "Browser", "ACT06", .Some(Shortcut { code: 38, mods: COMMAND | SHIFT }), true),
-        button("terminal", "Terminal", "ACT07", .Some(Shortcut { code: 38, mods: COMMAND }), true),
-        button("settle", "Settle", "ACT08", .Some(Shortcut { code: 1, mods: COMMAND | SHIFT }), true),
-        button("new", "New thread", "ACT09", .Some(Shortcut { code: 45, mods: COMMAND }), true),
-        button("mic", "Microphone", "ACT10", .Some(HOLD_OPTION), false),
+        button("browser", "Browser", "ACT06", .Some(Shortcut { code: 38, mods: COMMAND | SHIFT }), .T3),
+        button("terminal", "Terminal", "ACT07", .Some(Shortcut { code: 38, mods: COMMAND }), .T3),
+        button("settle", "Settle", "ACT08", .Some(Shortcut { code: 1, mods: COMMAND | SHIFT }), .T3),
+        button("new", "New thread", "ACT09", .Some(Shortcut { code: 45, mods: COMMAND }), .T3),
+        button("mic", "Microphone", "ACT10", .Some(HOLD_OPTION), .AnyApp),
         // Without a shortcut it goes to the next thread that waits.
-        button(CODEX, "Codex", "ACT12", .Some(RETURN), false),
+        button(CODEX, "Codex", "ACT12", .Some(RETURN), .AnyApp),
+        button("chat1", "Chat 1", "AG02", .Some(sidebar_chat(0)), .T3AtOnce),
+        button("chat2", "Chat 2", "AG03", .Some(sidebar_chat(1)), .T3AtOnce),
+        button("chat3", "Chat 3", "AG04", .Some(sidebar_chat(2)), .T3AtOnce),
+        button("chat4", "Chat 4", "AG05", .Some(sidebar_chat(3)), .T3AtOnce),
     ]
+}
+
+/// A key's own shortcut goes where it always went. Any other goes to whatever app is in front.
+pub fn goes_for(key: str, shortcut: Shortcut) -> Goes {
+    for b in default_buttons() { if b.key == key && b.shortcut == Option.Some(shortcut) { return b.goes } }
+    .AnyApp
+}
+
+/// The agent key it is, when that shows a chat: with another shortcut it has nothing to do with chats.
+pub fn Button.chat_key(b: Button) -> Option<u64> {
+    if b.goes != Goes.T3AtOnce || b.shortcut.is_none() { return .None }
+    match b.key { "chat1" => .Some(2), "chat2" => .Some(3), "chat3" => .Some(4), "chat4" => .Some(5), _ => .None }
 }
 
 /// What was saved, plus any key that was not known yet when it was.
