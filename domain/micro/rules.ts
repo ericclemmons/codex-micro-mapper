@@ -27,8 +27,10 @@ export const agentKey = {
 } satisfies RulesAbout<AgentKey>;
 
 export const together = {
-  "No thread is on two keys": ({ one, other }) => when(one.thread !== nothing, one.thread !== other.thread),
+  "No thread is on two keys in the same row": ({ one, other }) => when(one.thread !== nothing && sameRow(one, other), one.thread !== other.thread),
 } satisfies RulesAbout<Together>;
+
+const sameRow = (one: AgentKey, other: AgentKey) => (Number(one.id) <= 2) === (Number(other.id) <= 2);
 
 // ── What must be able to happen: code that does nothing keeps all the rules above ──
 

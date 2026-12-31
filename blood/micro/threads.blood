@@ -38,7 +38,7 @@ pub fn open_one(threads: Vec<Thread>) -> Option<str> {
 }
 
 /// Keys 0 and 1 show the first two working threads in sidebar order.
-/// Keys 2 through 5 show the first four non-working threads in sidebar order.
+/// Keys 2 through 5 mirror the first four chats in sidebar order.
 pub fn assign(threads: Vec<Thread>, before: Vec<Option<Thread>>) -> Vec<Option<Thread>> {
     let _ = before
     let pinned = [t.clone() for t in threads if t.pin.is_some()]
@@ -53,9 +53,8 @@ pub fn assign(threads: Vec<Thread>, before: Vec<Option<Thread>>) -> Vec<Option<T
     for i in 0..2 {
         keys.push(working.get_cloned(i))
     }
-    let sidebar = [t.clone() for t in visible if t.status != Status.Working]
     for i in 0..4 {
-        keys.push(sidebar.get_cloned(i))
+        keys.push(visible.get_cloned(i))
     }
     keys
 }

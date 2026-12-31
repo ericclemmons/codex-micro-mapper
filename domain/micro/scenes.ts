@@ -37,10 +37,10 @@ export const scenes: Readonly<Record<string, Scene>> = {
   // ── Agent keys ──
   "The top two keys are working threads, the lower four are sidebar chats": {
     threads: { Ada: "is idle", Busy: "is working", Slow: "is working", Done: "finished", Ask: "needs you" },
-    story: [["press agent key 1", "Busy opens"], ["press agent key 2", "Slow opens"], ["press agent key 3", "Ada opens"], ["press agent key 5", "Ask opens"]],
-    keys: ["Slow", "Busy", "Ask", "Ada", "Done", "nothing"],
+    story: [["press agent key 1", "Busy opens"], ["press agent key 2", "Slow opens"], ["press agent key 3", "Slow opens"], ["press agent key 5", "Ada opens"]],
+    keys: ["Slow", "Busy", "Ada", "Slow", "Busy", "Done"],
   },
-  "The lower four keys are the first four non-working sidebar threads": {
+  "The lower four keys are the first four sidebar threads": {
     threads: { Ada: "is idle", Pin1: "pinned, is idle", Bob: "is idle", Pin2: "pinned, is idle", Pin3: "pinned, needs you", Cid: "is idle", Dan: "is idle", Eve: "failed" },
     story: [["press agent key 1", "nothing"], ["press agent key 2", "nothing"], ["press agent key 3", "Pin1 opens"], ["press agent key 6", "Ada opens"]],
     keys: ["nothing", "nothing", "Pin1", "Pin2", "Pin3", "Ada"],

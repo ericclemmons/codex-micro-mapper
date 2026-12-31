@@ -106,7 +106,7 @@ const all = (desk: { readonly Key: Instances<typeof Words.KeyState.Type>; readon
 export class Model extends Domain.Model("Model", {
   aggregates: [Key, Mac, Waiting, AgentKey, Place], decisions: [Pressing, Clicking, Typing, Closing, Putting, TakingOff],
   relations: {
-    "No thread is on two keys": Domain.Relation({ over: { one: AgentKey, other: AgentKey }, holds: ({ one, other }) => Rules.together["No thread is on two keys"]({ one: plain(one), other: plain(other) }) }),
+    "No thread is on two keys in the same row": Domain.Relation({ over: { one: AgentKey, other: AgentKey }, holds: ({ one, other }) => Rules.together["No thread is on two keys in the same row"]({ one: plain(one), other: plain(other) }) }),
     "A thread knows its key": Domain.Relation({ over: { key: AgentKey, place: Place }, holds: ({ key, place }) => Words.when(key.state.thread !== nothing && key.state.thread === place.id, place.state.isOnOne && place.state.key === key.id) }),
   },
   sometimes: {
