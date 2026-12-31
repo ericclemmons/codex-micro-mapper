@@ -23,7 +23,13 @@ const THREADS: str = """
               WHERE q.thread_id = t.thread_id AND q.status = 'pending'),
       COALESCE(r.status, ''),
       COALESCE(r.completed_at > COALESCE(t.payload_json->>'$$.lastVisitedAt', ''), 0),
-      COALESCE(t.payload_json->>'$$.lastVisitedAt', '')
+      -- T3 stamps a thread as visited when it is created. For one that an agent
+      -- made that says nothing about what you have open.
+      CASE WHEN t.payload_json->>'$$.createdBy' = 'user'
+          OR (julianday(t.payload_json->>'$$.lastVisitedAt') - julianday(t.created_at)) * 86400 > 5
+        THEN COALESCE(t.payload_json->>'$$.lastVisitedAt', '') ELSE '' END,
+      MAX(t.created_at, COALESCE(t.payload_json->>'$$.unsettledAt', ''),
+        COALESCE(r.requested_at, ''), COALESCE(r.completed_at, ''))
     FROM orchestration_v2_projection_threads t
     LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id
       AND r.ordinal = (SELECT MAX(ordinal) FROM orchestration_v2_projection_runs
@@ -32,13 +38,6 @@ const THREADS: str = """
       AND t.payload_json->>'$$.lineage.relationshipToParent' IS NULL
       AND t.payload_json->>'$$.settledAt' IS NULL
       AND COALESCE(t.payload_json->>'$$.snoozedUntil', '') < strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-      -- Skip workers that agents spawned, until you open one yourself. T3 stamps
-      -- a thread as visited when it is created, hence the margin.
-      AND (t.payload_json->>'$$.createdBy' = 'user'
-        OR t.payload_json->>'$$.pinnedAt' IS NOT NULL
-        OR (julianday(t.payload_json->>'$$.lastVisitedAt') - julianday(t.created_at)) * 86400 > 5
-        OR EXISTS (SELECT 1 FROM orchestration_v2_projection_runtime_requests q
-                   WHERE q.thread_id = t.thread_id AND q.status = 'pending'))
     """
 
 priv fn folder() -> str needs { std.sys.Env } { "${std.sys.Env.var("HOME") ?? ""}/.t3/userdata" }
@@ -80,7 +79,7 @@ priv fn all_rows(rows: u64) -> Option<Vec<micro.Thread>> needs { Sqlite } {
             else if Sqlite.int(rows, 5) == 0 { .Idle }
             else if run == "failed" { .Failed }
             else { .Unread }
-        threads.push(micro.Thread { id: column(rows, 0) ?? "", title: column(rows, 1) ?? "", pin: column(rows, 2), status, visited: column(rows, 6) ?? "" })
+        threads.push(micro.Thread { id: column(rows, 0) ?? "", title: column(rows, 1) ?? "", pin: column(rows, 2), status, visited: column(rows, 6) ?? "", returned: column(rows, 7) ?? "" })
     }
     .None
 }

@@ -17,6 +17,9 @@ pub const PALETTE: Shortcut = Shortcut { code: 40, mods: COMMAND }
 pub const BACK: Shortcut = Shortcut { code: 33, mods: COMMAND }
 pub const FORWARD: Shortcut = Shortcut { code: 30, mods: COMMAND }
 
+/// ⌘1 to ⌘4: the first four chats in T3 Code's sidebar, counted from 0.
+pub fn sidebar_chat(nth: u64) -> Shortcut { Shortcut { code: 18 + nth.to_u32(), mods: COMMAND } }
+
 /// The flags of its keyboard event. Letting go of a bare modifier must clear its flag too, or it
 /// looks stuck. 0x20 says it is the left Option key.
 pub fn Shortcut.flags(s: Shortcut, down: bool) -> u64 {

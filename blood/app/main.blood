@@ -151,7 +151,7 @@ fn run(args: Vec<str>) -> u8 needs { Mac, objc.BlockRuntime, Sqlite, std.Unsafe,
     let next_frame: u64 = 0
     while true {
         let pool = Mac.pool()
-        let until = if a.rehearsal || a.mapper.is_scrolling() { std.num.min(next_frame, next_poll) } else { next_poll }
+        let until = if a.rehearsal || a.mapper.wants_frames() { std.num.min(next_frame, next_poll) } else { next_poll }
         let now = now_ms()
         let wait = if until > now { (until - now).to_f64() / 1000.0 } else { 0.0 }
         if Mac.next_event(app, std.u64.MAX, Mac.soon(class(c"NSDate"), wait), default_mode(), true) is .Some(e) { Mac.send_event(app, e) }
@@ -161,7 +161,7 @@ fn run(args: Vec<str>) -> u8 needs { Mac, objc.BlockRuntime, Sqlite, std.Unsafe,
         now = now_ms()
         if now >= next_frame {
             next_frame = now + FRAME_MS
-            if a.mapper.is_scrolling() { hear(mut a, .Frame) }
+            if a.mapper.wants_frames() { hear(mut a, .Frame) }
         }
         if now >= next_poll {
             next_poll = now + POLL_MS

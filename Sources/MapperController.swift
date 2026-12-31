@@ -28,6 +28,7 @@ final class MapperController: ObservableObject {
     private var scrollSpeed = 0.0
     private var scrollStarted = Date.distantPast
     private var scrollTimer: Timer?
+    private var jumpTimer: Timer?
     private var pollTimer: Timer?
     private var pollCount = 0
 
@@ -118,9 +119,35 @@ final class MapperController: ObservableObject {
         })
     }
 
-    func openThread(_ thread: T3Thread) {
-        rotation.jumped(to: thread.id, all: allThreads)
-        T3Store.open(thread.id)
+    /// The top two open their thread. The lower four press ⌘1 to ⌘4, whatever they show.
+    func pressAgentKey(_ index: Int) {
+        guard agentThreads.indices.contains(index) else { return }
+        // A recording would take the ⌘1 for itself.
+        if index >= T3Slots.workingCount, recordingShortcutForID != nil { return }
+        jumpTimer?.invalidate()
+        let thread = agentThreads[index]
+        if let thread { rotation.jumped(to: thread.id, all: allThreads) }
+        if index >= T3Slots.workingCount {
+            jump(ShortcutBinding.sidebarChats[index - T3Slots.workingCount])
+        } else if let thread {
+            T3Store.open(thread.id)
+        }
+    }
+
+    /// Brings T3 Code forward first if needed, and types once it is there.
+    private func jump(_ shortcut: ShortcutBinding) {
+        guard !T3Store.isFrontmost else { return tapInT3(shortcut) }
+        T3Store.open()
+        let deadline = Date().addingTimeInterval(2)
+        jumpTimer = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] timer in
+            Task { @MainActor in
+                guard let self, timer.isValid else { return }
+                guard Date() < deadline, self.recordingShortcutForID == nil else { return timer.invalidate() }
+                guard T3Store.isFrontmost else { return }
+                timer.invalidate()
+                self.tapInT3(shortcut)
+            }
+        }
     }
 
     private func openNextWaitingThread() {
@@ -189,11 +216,7 @@ final class MapperController: ObservableObject {
         case "ENC_CC": turnDial(openPreviousThread)
         case "ENC_CLK": tapInT3(.commandPalette)
         default:
-            if let index = Int(action.id.dropFirst(2)), agentThreads.indices.contains(index),
-               let thread = agentThreads[index]
-            {
-                openThread(thread)
-            }
+            if let index = Int(action.id.dropFirst(2)) { pressAgentKey(index) }
         }
         return true
     }
