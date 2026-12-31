@@ -35,19 +35,19 @@ type Scene = {
 
 export const scenes: Readonly<Record<string, Scene>> = {
   // ── Agent keys ──
-  "The first two keys are your top pins, the others what you looked at last": {
+  "The six keys are the first six sidebar threads": {
     threads: { Ada: "is idle", Pin1: "pinned, is idle", Bob: "is idle", Pin2: "pinned, is idle", Pin3: "pinned, needs you", Cid: "is idle", Dan: "is idle", Eve: "failed" },
-    story: [["press agent key 1", "Pin1 opens"], ["press agent key 2", "Pin2 opens"], ["press agent key 3", "Ada opens"], ["press agent key 6", "Dan opens"]],
-    keys: ["Pin1", "Pin2", "Ada", "Bob", "Cid", "Dan"],
+    story: [["press agent key 1", "Pin1 opens"], ["press agent key 2", "Pin2 opens"], ["press agent key 3", "Pin3 opens"], ["press agent key 6", "Cid opens"]],
+    keys: ["Pin1", "Pin2", "Pin3", "Ada", "Bob", "Cid"],
   },
-  "A thread keeps its key while others come and go": {
+  "The keys move with the sidebar order": {
     threads: { Ada: "is idle", Bob: "is idle", Cid: "is idle", Dan: "is idle", Eve: "is idle" },
-    story: [["Bob is settled"], ["press agent key 5", "Cid opens"]],
-    keys: ["nothing", "nothing", "Ada", "Eve", "Cid", "Dan"],
+    story: [["Bob is settled"], ["press agent key 2", "Cid opens"]],
+    keys: ["Ada", "Cid", "Dan", "Eve", "nothing", "nothing"],
   },
   "A key without a thread does nothing": {
     threads: { Ada: "is idle" },
-    story: [["press agent key 1", "nothing"], ["press agent key 4", "nothing"], ["press agent key 3", "Ada opens"]],
+    story: [["press agent key 1", "Ada opens"], ["press agent key 2", "nothing"], ["press agent key 4", "nothing"]],
   },
 
   // ── The dial ──

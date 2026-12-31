@@ -20,7 +20,6 @@ pub struct Thread {
     pub visited: str
 }
 
-pub const PINNED: u64 = 2
 pub const AGENT_KEYS: u64 = 6
 
 pub fn find(threads: Vec<Thread>, id: str) -> Option<Thread> {
@@ -38,32 +37,20 @@ pub fn open_one(threads: Vec<Thread>) -> Option<str> {
     match at { .Some(i) => .Some(threads[i].id.clone()), .None => .None }
 }
 
-/// Keys 0 and 1 mirror the sidebar's top two pins. The other four hold the threads visited last,
-/// and a thread keeps its key while it is one of them, so keys never move under a finger.
+/// Keys 0-5 mirror the first six threads in T3 Code's sidebar order: pinned
+/// threads first, then the rest by most recent visit.
 pub fn assign(threads: Vec<Thread>, before: Vec<Option<Thread>>) -> Vec<Option<Thread>> {
+    let _ = before
     let pinned = [t.clone() for t in threads if t.pin.is_some()]
     pinned.sort_by { a, b => match (a.pin ?? "").cmp(b.pin ?? "") { .Equal => a.id.cmp(b.id), order => order } }
     let recent = [t.clone() for t in threads if t.pin.is_none()]
     recent.sort_by { a, b => b.visited.cmp(a.visited) }
-    if recent.len() > AGENT_KEYS - PINNED { recent.truncate(AGENT_KEYS - PINNED) }
-
+    let visible: Vec<Thread> = []
+    for t in pinned { visible.push(t.clone()) }
+    for t in recent { visible.push(t.clone()) }
     let keys: Vec<Option<Thread>> = []
-    for i in 0..PINNED { keys.push(pinned.get_cloned(i)) }
-    for i in PINNED..AGENT_KEYS {
-        let kept: Option<Thread> = .None
-        if i < before.len() { if before[i] is .Some(was) { kept = find(recent, was.id) } }
-        keys.push(move kept)
-    }
-    for t in recent {
-        let has = false
-        for i in PINNED..AGENT_KEYS { if keys[i] is .Some(k) && k.id == t.id { has = true } }
-        if has { continue }
-        for i in PINNED..AGENT_KEYS {
-            if keys[i].is_none() {
-                keys[i] = .Some(t.clone())
-                break
-            }
-        }
+    for i in 0..AGENT_KEYS {
+        keys.push(visible.get_cloned(i))
     }
     keys
 }

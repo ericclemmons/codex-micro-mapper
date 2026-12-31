@@ -38,28 +38,16 @@ struct T3Thread: Equatable {
 }
 
 enum T3Slots {
-    static let pinnedCount = 2
     static let count = 6
 
-    /// Keys 0-1: the top two pinned threads, in sidebar order. Keys 2-5: the most
-    /// recently visited of the rest. A thread keeps its key while it still
-    /// qualifies, so keys never move under a finger.
-    static func assign(_ threads: [T3Thread], previous: [String?]) -> [T3Thread?] {
+    /// Keys 0-5 mirror the first six threads in T3 Code's sidebar order: pinned
+    /// threads first, then the rest by most recent visit.
+    static func assign(_ threads: [T3Thread], previous _: [String?]) -> [T3Thread?] {
         let pinned = threads.filter { $0.pinOrder != nil }
             .sorted { ($0.pinOrder ?? "", $0.id) < ($1.pinOrder ?? "", $1.id) }
         let recent = threads.filter { $0.pinOrder == nil }.sorted { $0.visitedAt > $1.visitedAt }
-        let previous = previous.count == count ? previous : Array(repeating: nil, count: count)
-        // Pinned keys mirror the sidebar exactly; only the recent ones are sticky.
-        return (0..<pinnedCount).map { $0 < pinned.count ? pinned[$0] : nil }
-            + place(Array(recent.prefix(count - pinnedCount)), in: Array(previous[pinnedCount...]))
-    }
-
-    private static func place(_ chosen: [T3Thread], in previous: [String?]) -> [T3Thread?] {
-        var slots = previous.map { id in chosen.first { $0.id == id } }
-        for thread in chosen where !slots.contains(where: { $0?.id == thread.id }) {
-            if let free = slots.firstIndex(where: { $0 == nil }) { slots[free] = thread }
-        }
-        return slots
+        let visible = pinned + recent
+        return (0..<count).map { $0 < visible.count ? visible[$0] : nil }
     }
 }
 
