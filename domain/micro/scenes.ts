@@ -35,19 +35,24 @@ type Scene = {
 
 export const scenes: Readonly<Record<string, Scene>> = {
   // ── Agent keys ──
-  "The six keys are the first six sidebar threads": {
+  "The top two keys are working threads, the lower four are sidebar chats": {
+    threads: { Ada: "is idle", Busy: "is working", Slow: "is working", Done: "finished", Ask: "needs you" },
+    story: [["press agent key 1", "Busy opens"], ["press agent key 2", "Slow opens"], ["press agent key 3", "Ada opens"], ["press agent key 5", "Ask opens"]],
+    keys: ["Slow", "Busy", "Ask", "Ada", "Done", "nothing"],
+  },
+  "The lower four keys are the first four non-working sidebar threads": {
     threads: { Ada: "is idle", Pin1: "pinned, is idle", Bob: "is idle", Pin2: "pinned, is idle", Pin3: "pinned, needs you", Cid: "is idle", Dan: "is idle", Eve: "failed" },
-    story: [["press agent key 1", "Pin1 opens"], ["press agent key 2", "Pin2 opens"], ["press agent key 3", "Pin3 opens"], ["press agent key 6", "Cid opens"]],
-    keys: ["Pin1", "Pin2", "Pin3", "Cid", "Ada", "Bob"],
+    story: [["press agent key 1", "nothing"], ["press agent key 2", "nothing"], ["press agent key 3", "Pin1 opens"], ["press agent key 6", "Ada opens"]],
+    keys: ["nothing", "nothing", "Pin1", "Pin2", "Pin3", "Ada"],
   },
   "The keys move with the sidebar order": {
     threads: { Ada: "is idle", Bob: "is idle", Cid: "is idle", Dan: "is idle", Eve: "is idle" },
-    story: [["Bob is settled"], ["press agent key 2", "Cid opens"]],
-    keys: ["Cid", "Ada", "Dan", "Eve", "nothing", "nothing"],
+    story: [["Bob is settled"], ["press agent key 4", "Cid opens"]],
+    keys: ["nothing", "nothing", "Cid", "Ada", "Dan", "Eve"],
   },
   "A key without a thread does nothing": {
     threads: { Ada: "is idle" },
-    story: [["press agent key 1", "Ada opens"], ["press agent key 2", "nothing"], ["press agent key 4", "nothing"]],
+    story: [["press agent key 1", "nothing"], ["press agent key 2", "nothing"], ["press agent key 3", "Ada opens"], ["press agent key 4", "nothing"]],
   },
 
   // ── The dial ──
@@ -81,11 +86,11 @@ export const scenes: Readonly<Record<string, Scene>> = {
   },
   "The dial also goes back over what an agent key opened": {
     threads: { Home: "is idle", Bob: "is idle", Cid: "is idle" },
-    story: [["press agent key 2", "Bob opens"], ["press agent key 3", "Cid opens"], ["turn the dial left", "Bob opens"], ["turn the dial left", "Home opens"]],
+    story: [["press agent key 4", "Bob opens"], ["press agent key 5", "Cid opens"], ["turn the dial left", "Bob opens"], ["turn the dial left", "Home opens"]],
   },
   "The dial steps over a thread that is gone": {
     threads: { Home: "is idle", Bob: "is idle", Cid: "is idle" },
-    story: [["press agent key 2", "Bob opens"], ["press agent key 3", "Cid opens"], ["Bob is settled"], ["turn the dial left", "Home opens"]],
+    story: [["press agent key 4", "Bob opens"], ["press agent key 5", "Cid opens"], ["Bob is settled"], ["turn the dial left", "Home opens"]],
   },
   "One twist is one thread": {
     threads: { Home: "is idle", Busy: "is working", Ask: "needs you" },

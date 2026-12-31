@@ -37,8 +37,8 @@ pub fn open_one(threads: Vec<Thread>) -> Option<str> {
     match at { .Some(i) => .Some(threads[i].id.clone()), .None => .None }
 }
 
-/// Keys 0-5 mirror the first six threads in T3 Code's sidebar order: pinned
-/// threads first, then the rest by most recent visit.
+/// Keys 0 and 1 show the first two working threads in sidebar order.
+/// Keys 2 through 5 show the first four non-working threads in sidebar order.
 pub fn assign(threads: Vec<Thread>, before: Vec<Option<Thread>>) -> Vec<Option<Thread>> {
     let _ = before
     let pinned = [t.clone() for t in threads if t.pin.is_some()]
@@ -49,8 +49,13 @@ pub fn assign(threads: Vec<Thread>, before: Vec<Option<Thread>>) -> Vec<Option<T
     for t in pinned { visible.push(t.clone()) }
     for t in recent { visible.push(t.clone()) }
     let keys: Vec<Option<Thread>> = []
-    for i in 0..AGENT_KEYS {
-        keys.push(visible.get_cloned(i))
+    let working = [t.clone() for t in visible if t.status == Status.Working]
+    for i in 0..2 {
+        keys.push(working.get_cloned(i))
+    }
+    let sidebar = [t.clone() for t in visible if t.status != Status.Working]
+    for i in 0..4 {
+        keys.push(sidebar.get_cloned(i))
     }
     keys
 }
