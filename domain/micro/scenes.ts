@@ -38,12 +38,12 @@ export const scenes: Readonly<Record<string, Scene>> = {
   "The six keys are the first six sidebar threads": {
     threads: { Ada: "is idle", Pin1: "pinned, is idle", Bob: "is idle", Pin2: "pinned, is idle", Pin3: "pinned, needs you", Cid: "is idle", Dan: "is idle", Eve: "failed" },
     story: [["press agent key 1", "Pin1 opens"], ["press agent key 2", "Pin2 opens"], ["press agent key 3", "Pin3 opens"], ["press agent key 6", "Cid opens"]],
-    keys: ["Pin1", "Pin2", "Pin3", "Ada", "Bob", "Cid"],
+    keys: ["Pin1", "Pin2", "Pin3", "Cid", "Ada", "Bob"],
   },
   "The keys move with the sidebar order": {
     threads: { Ada: "is idle", Bob: "is idle", Cid: "is idle", Dan: "is idle", Eve: "is idle" },
     story: [["Bob is settled"], ["press agent key 2", "Cid opens"]],
-    keys: ["Ada", "Cid", "Dan", "Eve", "nothing", "nothing"],
+    keys: ["Cid", "Ada", "Dan", "Eve", "nothing", "nothing"],
   },
   "A key without a thread does nothing": {
     threads: { Ada: "is idle" },
@@ -81,11 +81,11 @@ export const scenes: Readonly<Record<string, Scene>> = {
   },
   "The dial also goes back over what an agent key opened": {
     threads: { Home: "is idle", Bob: "is idle", Cid: "is idle" },
-    story: [["press agent key 4", "Bob opens"], ["press agent key 5", "Cid opens"], ["turn the dial left", "Bob opens"], ["turn the dial left", "Home opens"]],
+    story: [["press agent key 2", "Bob opens"], ["press agent key 3", "Cid opens"], ["turn the dial left", "Bob opens"], ["turn the dial left", "Home opens"]],
   },
   "The dial steps over a thread that is gone": {
     threads: { Home: "is idle", Bob: "is idle", Cid: "is idle" },
-    story: [["press agent key 4", "Bob opens"], ["press agent key 5", "Cid opens"], ["Bob is settled"], ["turn the dial left", "Home opens"]],
+    story: [["press agent key 2", "Bob opens"], ["press agent key 3", "Cid opens"], ["Bob is settled"], ["turn the dial left", "Home opens"]],
   },
   "One twist is one thread": {
     threads: { Home: "is idle", Busy: "is working", Ask: "needs you" },
