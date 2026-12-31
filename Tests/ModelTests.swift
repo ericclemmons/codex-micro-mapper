@@ -99,14 +99,14 @@ enum ModelTests {
             thread("a", .idle, at: "3"), thread("b", .working, at: "4"), thread("c", .needsYou, at: "5"),
             thread("d", .idle, at: "6"), thread("old", .unread, at: "0"),
         ], previous: [])
-        precondition(first.map { $0?.id } == ["p1", "p2", "d", "c", "b", "a"])
+        precondition(first.map { $0?.id } == ["p1", "p2", "p3", "d", "c", "b"])
 
-        // "c" settles and "e" is opened: everything else keeps its key.
+        // The keys mirror the sidebar's current first six threads.
         let second = T3Slots.assign(pins + [
             thread("a", .idle, at: "8"), thread("b", .idle, at: "4"),
             thread("d", .idle, at: "6"), thread("e", .working, at: "7"),
         ], previous: first.map { $0?.id })
-        precondition(second.map { $0?.id } == ["p1", "p2", "d", "e", "b", "a"])
+        precondition(second.map { $0?.id } == ["p1", "p2", "p3", "a", "e", "d"])
 
         // Repeated presses visit everything waiting, not just the most urgent two.
         var rotation = T3Rotation()

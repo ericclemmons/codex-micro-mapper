@@ -8,8 +8,7 @@ device.
 
 | Control | Does |
 |---|---|
-| Top 2 agent keys | Your top two pinned threads, in sidebar order |
-| Lower 4 agent keys | Your most recently opened threads |
+| Six agent keys | The first six threads in the sidebar, like ⌘1 through ⌘6 |
 | Row of four, key 1 | Toggle the browser side panel (`⌘⇧J`) |
 | Key 2 | Toggle the terminal drawer (`⌘J`) |
 | Key 3 | Settle the thread (`⌘⇧S`) |
