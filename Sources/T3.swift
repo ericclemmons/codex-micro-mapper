@@ -35,21 +35,26 @@ struct T3Thread: Equatable {
     var pinOrder: String?
     var status: T3Status
     var visitedAt: String
+    /// When it was made, brought back, last sent to or last finished, whichever is latest.
+    var returnedAt: String
 }
 
 enum T3Slots {
     static let count = 6
+    static let workingCount = 2
 
     /// Keys 0-1 show the first two working threads in sidebar order.
-    /// Keys 2-5 mirror the first four chats in sidebar order.
+    /// Keys 2-5 press ⌘1-⌘4. They show the chats T3 Code should open for those: pinned
+    /// first, then whatever returned last. Working chats wait in a section further down.
     static func assign(_ threads: [T3Thread], previous _: [String?]) -> [T3Thread?] {
         let pinned = threads.filter { $0.pinOrder != nil }
             .sorted { ($0.pinOrder ?? "", $0.id) < ($1.pinOrder ?? "", $1.id) }
-        let recent = threads.filter { $0.pinOrder == nil }.sorted { $0.visitedAt > $1.visitedAt }
-        let visible = pinned + recent
-        let working = visible.filter { $0.status == .working }
-        let top = (0..<2).map { $0 < working.count ? working[$0] : nil }
-        return top + (0..<4).map { $0 < visible.count ? visible[$0] : nil }
+        let recent = threads.filter { $0.pinOrder == nil }
+            .sorted { ($1.returnedAt, $0.id) < ($0.returnedAt, $1.id) }
+        let visible = pinned + recent.filter { $0.status != .working }
+        let working = (pinned + recent).filter { $0.status == .working }
+        let top = (0..<workingCount).map { $0 < working.count ? working[$0] : nil }
+        return top + (0..<count - workingCount).map { $0 < visible.count ? visible[$0] : nil }
     }
 }
 
@@ -145,7 +150,13 @@ final class T3Store {
                   WHERE q.thread_id = t.thread_id AND q.status = 'pending'),
           COALESCE(r.status, ''),
           COALESCE(r.completed_at > COALESCE(t.payload_json->>'$.lastVisitedAt', ''), 0),
-          COALESCE(t.payload_json->>'$.lastVisitedAt', '')
+          -- T3 stamps a thread as visited when it is created. For one that an agent
+          -- made that says nothing about what you have open.
+          CASE WHEN t.payload_json->>'$.createdBy' = 'user'
+              OR (julianday(t.payload_json->>'$.lastVisitedAt') - julianday(t.created_at)) * 86400 > 5
+            THEN COALESCE(t.payload_json->>'$.lastVisitedAt', '') ELSE '' END,
+          MAX(t.created_at, COALESCE(t.payload_json->>'$.unsettledAt', ''),
+            COALESCE(r.requested_at, ''), COALESCE(r.completed_at, ''))
         FROM orchestration_v2_projection_threads t
         LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id
           AND r.ordinal = (SELECT MAX(ordinal) FROM orchestration_v2_projection_runs
@@ -154,13 +165,6 @@ final class T3Store {
           AND t.payload_json->>'$.lineage.relationshipToParent' IS NULL
           AND t.payload_json->>'$.settledAt' IS NULL
           AND COALESCE(t.payload_json->>'$.snoozedUntil', '') < strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-          -- Skip workers that agents spawned, until you open one yourself. T3 stamps
-          -- a thread as visited when it is created, hence the margin.
-          AND (t.payload_json->>'$.createdBy' = 'user'
-            OR t.payload_json->>'$.pinnedAt' IS NOT NULL
-            OR (julianday(t.payload_json->>'$.lastVisitedAt') - julianday(t.created_at)) * 86400 > 5
-            OR EXISTS (SELECT 1 FROM orchestration_v2_projection_runtime_requests q
-                       WHERE q.thread_id = t.thread_id AND q.status = 'pending'))
         """
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -189,7 +193,8 @@ final class T3Store {
                 title: text(1),
                 pinOrder: sqlite3_column_type(statement, 2) == SQLITE_NULL ? nil : text(2),
                 status: status,
-                visitedAt: text(6)
+                visitedAt: text(6),
+                returnedAt: text(7)
             ))
         }
     }

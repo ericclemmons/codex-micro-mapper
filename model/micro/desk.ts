@@ -34,7 +34,7 @@ const status: Record<DoingNow, string> = { "needs you": "NeedsYou", failed: "Fai
 const angles = { right: 0, down: 0.25, left: 0.5, up: 0.75 } as const;
 
 const glyphs = [["⌃", 0x40000], ["⌥", 0x80000], ["⇧", 0x20000], ["⌘", 0x100000]] as const;
-const codes: Record<string, number> = { A: 0, S: 1, B: 11, "]": 30, "[": 33, J: 38, K: 40, N: 45, Return: 36 };
+const codes: Record<string, number> = { A: 0, S: 1, B: 11, 1: 18, 2: 19, 3: 20, 4: 21, "]": 30, "[": 33, J: 38, K: 40, N: 45, Return: 36 };
 type Shortcut = { readonly code: number; readonly mods: number };
 const nameOf = ({ code, mods }: Shortcut) => code === 58 ? "⌥" : glyphs.filter(([, bit]) => mods & bit).map(([glyph]) => glyph).join("") + (Object.keys(codes).find((name) => codes[name] === code) ?? `key ${code}`);
 const shortcutOf = (name: string): Shortcut => ({ code: codes[name.at(-1)!]!, mods: glyphs.reduce((all, [glyph, bit]) => name.includes(glyph) ? all | bit : all, 0) });
@@ -43,9 +43,9 @@ const lightOf = ({ c, b, e }: { c: number; b: number; e: number }) => b === 0 ? 
 
 export class Desk {
   readonly facts: Fact[][] = [];
-  #app: App; #ms = 1000; #front = "T3 Code"; #threads: Array<{ name: string; pin?: string; doing: DoingNow; visited: number }> = []; #clock = 100;
+  #app: App; #ms = 1000; #front = "T3 Code"; #threads: Array<{ name: string; pin?: string; doing: DoingNow; visited: number; returned: number }> = []; #clock = 100;
   #plugged = true; #lights: string[] = Array(6).fill("off"); #shown: string[] = []; #keys: string[] = Array(6).fill(nothing); #fingers = new Set<string>(); #held: Array<{ key: string; name: string }> = [];
-  #recordingFor?: string; #typed?: { key: string; name: string }; #chosen?: string; #taken = false; #shortcuts: Record<string, string> = { Browser: "⇧⌘J", Terminal: "⌘J", Settle: "⇧⌘S", New: "⌘N", Mic: "⌥", Codex: "Return" }; #now: Fact[] = []; #comes: string[] = [];
+  #jumping?: number; #recordingFor?: string; #typed?: { key: string; name: string }; #chosen?: string; #taken = false; #shortcuts: Record<string, string> = { Browser: "⇧⌘J", Terminal: "⌘J", Settle: "⇧⌘S", New: "⌘N", Mic: "⌥", Codex: "Return" }; #now: Fact[] = []; #comes: string[] = [];
   constructor(app: App) { this.#app = app; }
 
   async start(threads: Readonly<Record<string, string>> = {}) {
@@ -135,19 +135,34 @@ export class Desk {
   }
   #set(name: string, words: string, visited?: number, place = "q") {
     const doing = words.replace("pinned, ", "") as DoingNow, known = this.#threads.find((thread) => thread.name === name);
-    if (known) known.doing = doing;
-    else this.#threads.push({ name, doing, visited: visited ?? ++this.#clock, ...(words.startsWith("pinned") ? { pin: `${place}${name}` } : {}) });
+    if (known) {
+      if (doing !== known.doing && ["is working", "finished", "failed"].includes(doing)) known.returned = ++this.#clock;
+      known.doing = doing;
+    } else this.#threads.push({ name, doing, visited: visited ?? ++this.#clock, returned: visited ?? this.#clock, ...(words.startsWith("pinned") ? { pin: `${place}${name}` } : {}) });
+  }
+  /** T3 Code's own sidebar, for ⌘1 to ⌘4: pinned ones, then what returned last, without what is working. */
+  get #sidebar() {
+    const pinned = this.#threads.filter(({ pin }) => pin).sort((a, b) => a.pin! < b.pin! ? -1 : 1);
+    return [...pinned, ...this.#threads.filter(({ pin, doing }) => !pin && doing !== "is working").sort((a, b) => b.returned - a.returned)];
+  }
+  #see(thread?: { doing: DoingNow; visited: number }) {
+    if (!thread) return;
+    thread.visited = ++this.#clock;
+    if (thread.doing === "finished" || thread.doing === "failed") thread.doing = "is idle";
   }
   async #tap(id: string, agentKey?: number) {
+    this.#jumping = agentKey;
     await this.#hear({ Key: { id, down: true } }, undefined, agentKey);
     await this.#hear({ Key: { id, down: false } });
+    // What waits for T3 Code to come forward doesn't wait for the next poll.
+    if (agentKey !== undefined) await this.#hear("Frame");
   }
   #fact(aggregate: Fact["aggregate"], id: string, _tag: string, fields: object = {}) { this.#now.push({ aggregate, id, event: { _tag, ...fields } }); }
   #forward() { if (this.#front === "T3 Code") return false; this.#front = "T3 Code"; this.#fact("Mac", "the Mac", "CameForward", { app: "T3 Code" }); return true; }
 
   /** The app polls T3 Code, scrolls if it wants to, and then everything is quiet. */
   async #rest() {
-    const threads = () => this.#threads.map(({ name, pin, doing, visited }) => ({ id: name, title: name, pin: pin ?? null, status: status[doing], visited: String(visited).padStart(6, "0") }));
+    const threads = () => this.#threads.map(({ name, pin, doing, visited, returned }) => ({ id: name, title: name, pin: pin ?? null, status: status[doing], visited: String(visited).padStart(6, "0"), returned: String(returned).padStart(6, "0") }));
     await this.#hear({ Threads: { all: threads() } });
     const seen = await this.#hear("Frame");
     this.#keys = seen.keys.map((id: string | null) => id ?? nothing);
@@ -174,13 +189,19 @@ export class Desk {
         this.#comes.push(`${id} opens`);
         this.#forward();
         // Now you have seen it.
-        if (thread) { thread.visited = ++this.#clock; if (thread.doing === "finished" || thread.doing === "failed") thread.doing = "is idle"; }
+        this.#see(thread);
       } else if (did.Type) {
         const name = nameOf(did.Type.shortcut);
         if (did.Type.down && next?.Type && !next.Type.down && nameOf(next.Type.shortcut) === name) {
           at++;
           this.#fact("Mac", "the Mac", "SentToT3", { arrivedIn: this.#front });
           this.#comes.push(`${this.#front} gets ${name}`);
+          const nth = /^⌘([1-4])$/.exec(name)?.[1];
+          if (nth && this.#front === "T3 Code") {
+            const thread = this.#sidebar[Number(nth) - 1];
+            if (thread && this.#jumping !== undefined) this.#fact("AgentKey", `${this.#jumping + 1}`, "Opened", { thread: thread.name });
+            this.#see(thread);
+          }
         } else if (did.Type.down) {
           this.#held.push({ key: key ?? "nobody", name });
           this.#fact("Key", key ?? "nobody", "WentDown");

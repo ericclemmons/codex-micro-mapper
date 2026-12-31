@@ -18,9 +18,13 @@ pub struct Thread {
     pub status: Status
     /// When it was last open, as an ISO time.
     pub visited: str
+    /// When it was made, brought back, last sent to or last finished, whichever is latest.
+    pub returned: str
 }
 
 pub const AGENT_KEYS: u64 = 6
+/// The first ones show what is working.
+pub const WORKING_KEYS: u64 = 2
 
 pub fn find(threads: Vec<Thread>, id: str) -> Option<Thread> {
     for t in threads { if t.id == id { return .Some(t.clone()) } }
@@ -38,22 +42,24 @@ pub fn open_one(threads: Vec<Thread>) -> Option<str> {
 }
 
 /// Keys 0 and 1 show the first two working threads in sidebar order.
-/// Keys 2 through 5 mirror the first four chats in sidebar order.
+/// Keys 2 through 5 press ⌘1 through ⌘4. They show the chats T3 Code should open for those: pinned
+/// first, then whatever returned last. Working chats wait in a section further down.
 pub fn assign(threads: Vec<Thread>, before: Vec<Option<Thread>>) -> Vec<Option<Thread>> {
     let _ = before
     let pinned = [t.clone() for t in threads if t.pin.is_some()]
     pinned.sort_by { a, b => match (a.pin ?? "").cmp(b.pin ?? "") { .Equal => a.id.cmp(b.id), order => order } }
     let recent = [t.clone() for t in threads if t.pin.is_none()]
-    recent.sort_by { a, b => b.visited.cmp(a.visited) }
+    recent.sort_by { a, b => match b.returned.cmp(a.returned) { .Equal => a.id.cmp(b.id), order => order } }
     let visible: Vec<Thread> = []
     for t in pinned { visible.push(t.clone()) }
-    for t in recent { visible.push(t.clone()) }
+    for t in recent { if t.status != Status.Working { visible.push(t.clone()) } }
     let keys: Vec<Option<Thread>> = []
-    let working = [t.clone() for t in visible if t.status == Status.Working]
-    for i in 0..2 {
+    let working = [t.clone() for t in pinned if t.status == Status.Working]
+    for t in recent { if t.status == Status.Working { working.push(t.clone()) } }
+    for i in 0..WORKING_KEYS {
         keys.push(working.get_cloned(i))
     }
-    for i in 0..4 {
+    for i in 0..AGENT_KEYS - WORKING_KEYS {
         keys.push(visible.get_cloned(i))
     }
     keys

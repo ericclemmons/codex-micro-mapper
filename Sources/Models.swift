@@ -30,6 +30,8 @@ struct ShortcutBinding: Codable, Equatable {
     static let forward = ShortcutBinding(keyCode: 30, modifiers: command)
     static let returnKey = ShortcutBinding(keyCode: 36, modifiers: 0)
     static let commandPalette = ShortcutBinding(keyCode: 40, modifiers: command)
+    /// ⌘1 to ⌘4: the first four chats in T3 Code's sidebar.
+    static let sidebarChats = (18...21).map { ShortcutBinding(keyCode: $0, modifiers: command) }
 
     var displayName: String {
         if self == .holdOption { return "HOLD ⌥" }

@@ -88,7 +88,7 @@ enum ModelTests {
         precondition(ble.map(\.count) == [64, 64] && ble[0][..<3] == [0x06, 0x02, 61])
 
         func thread(_ id: String, _ status: T3Status, pin: String? = nil, at visited: String) -> T3Thread {
-            T3Thread(id: id, title: id, pinOrder: pin, status: status, visitedAt: visited)
+            T3Thread(id: id, title: id, pinOrder: pin, status: status, visitedAt: visited, returnedAt: visited)
         }
         let pins = [
             thread("p3", .unread, pin: "n", at: "9"),
@@ -109,11 +109,13 @@ enum ModelTests {
         ], previous: first.map { $0?.id })
         precondition(second.map { $0?.id } == ["e", nil, "p1", "p2", "p3", "a"])
 
-        let duplicatedWorking = T3Slots.assign([
+        let workingOnTop = T3Slots.assign([
             thread("work", .working, at: "9"), thread("ask", .needsYou, at: "8"),
             thread("done", .unread, at: "7"), thread("idle", .idle, at: "6"),
         ], previous: [])
-        precondition(duplicatedWorking.map { $0?.id } == ["work", nil, "work", "ask", "done", "idle"])
+        precondition(workingOnTop.map { $0?.id } == ["work", nil, "ask", "done", "idle", nil])
+
+        precondition(ShortcutBinding.sidebarChats.map(\.displayName) == ["⌘1", "⌘2", "⌘3", "⌘4"])
 
         // Repeated presses visit everything waiting, not just the most urgent two.
         var rotation = T3Rotation()

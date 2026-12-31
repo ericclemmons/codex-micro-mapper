@@ -26,7 +26,7 @@ type Comes =
 /** Everything that comes of it, in order. */
 type Story = ReadonlyArray<readonly [Does, ...Comes[]]>;
 type Scene = {
-  /** The one you looked at last comes first, and is the one that is open. Pinned ones are in the sidebar's order. */
+  /** The one you looked at last comes first, and is the one that is open. T3 Code lists them in this order too. Pinned ones are in the sidebar's order. */
   readonly threads?: Readonly<Record<string, Thread>>;
   /** What the six agent keys show at the end, left to right and top to bottom. */
   readonly keys?: ReadonlyArray<string>;
@@ -35,24 +35,38 @@ type Scene = {
 
 export const scenes: Readonly<Record<string, Scene>> = {
   // ── Agent keys ──
-  "The top two keys are working threads, the lower four are sidebar chats": {
+  "The top two keys open what is working, the lower four are ⌘1 to ⌘4": {
     threads: { Ada: "is idle", Busy: "is working", Slow: "is working", Done: "finished", Ask: "needs you" },
-    story: [["press agent key 1", "Busy opens"], ["press agent key 2", "Slow opens"], ["press agent key 3", "Slow opens"], ["press agent key 5", "Ada opens"]],
-    keys: ["Slow", "Busy", "Ada", "Slow", "Busy", "Done"],
+    story: [["press agent key 1", "Busy opens"], ["press agent key 2", "Slow opens"], ["press agent key 3", "T3 Code gets ⌘1"], ["press agent key 4", "T3 Code gets ⌘2"], ["press agent key 5", "T3 Code gets ⌘3"], ["press agent key 6", "T3 Code gets ⌘4"]],
+    keys: ["Busy", "Slow", "Ada", "Done", "Ask", "nothing"],
   },
-  "The lower four keys are the first four sidebar threads": {
+  "The lower four keys show the first four sidebar threads": {
     threads: { Ada: "is idle", Pin1: "pinned, is idle", Bob: "is idle", Pin2: "pinned, is idle", Pin3: "pinned, needs you", Cid: "is idle", Dan: "is idle", Eve: "failed" },
-    story: [["press agent key 1", "nothing"], ["press agent key 2", "nothing"], ["press agent key 3", "Pin1 opens"], ["press agent key 6", "Ada opens"]],
+    story: [["press agent key 1", "nothing"], ["press agent key 2", "nothing"]],
     keys: ["nothing", "nothing", "Pin1", "Pin2", "Pin3", "Ada"],
+  },
+  "Looking at a thread doesn't move it": {
+    threads: { Ada: "is idle", Bob: "is idle", Cid: "is idle", Dan: "is idle" },
+    story: [["press agent key 6", "T3 Code gets ⌘4"], ["press agent key 5", "T3 Code gets ⌘3"]],
+    keys: ["nothing", "nothing", "Ada", "Bob", "Cid", "Dan"],
+  },
+  "A thread leaves the lower keys while it works, and comes back first": {
+    threads: { Ada: "is idle", Bob: "is idle", Cid: "is idle" },
+    story: [["Cid: is working"], ["press agent key 1", "Cid opens"], ["Cid: finished"]],
+    keys: ["nothing", "nothing", "Cid", "Ada", "Bob", "nothing"],
   },
   "The keys move with the sidebar order": {
     threads: { Ada: "is idle", Bob: "is idle", Cid: "is idle", Dan: "is idle", Eve: "is idle" },
-    story: [["Bob is settled"], ["press agent key 4", "Cid opens"]],
-    keys: ["nothing", "nothing", "Cid", "Ada", "Dan", "Eve"],
+    story: [["Bob is settled"], ["press agent key 4", "T3 Code gets ⌘2"]],
+    keys: ["nothing", "nothing", "Ada", "Cid", "Dan", "Eve"],
   },
-  "A key without a thread does nothing": {
+  "From another app, one press of a lower key is enough": {
+    threads: { Ada: "is idle", Bob: "is idle" },
+    story: [["another app comes forward"], ["press agent key 4", "T3 Code comes forward", "T3 Code gets ⌘2"]],
+  },
+  "A lower key doesn't end up as the shortcut you record": {
     threads: { Ada: "is idle" },
-    story: [["press agent key 1", "nothing"], ["press agent key 2", "nothing"], ["press agent key 3", "Ada opens"], ["press agent key 4", "nothing"]],
+    story: [["click Terminal in the window"], ["press agent key 3", "nothing"], ["close the window"], ["press agent key 3", "T3 Code gets ⌘1"]],
   },
 
   // ── The dial ──
@@ -86,11 +100,11 @@ export const scenes: Readonly<Record<string, Scene>> = {
   },
   "The dial also goes back over what an agent key opened": {
     threads: { Home: "is idle", Bob: "is idle", Cid: "is idle" },
-    story: [["press agent key 4", "Bob opens"], ["press agent key 5", "Cid opens"], ["turn the dial left", "Bob opens"], ["turn the dial left", "Home opens"]],
+    story: [["press agent key 4", "T3 Code gets ⌘2"], ["press agent key 5", "T3 Code gets ⌘3"], ["turn the dial left", "Bob opens"], ["turn the dial left", "Home opens"]],
   },
   "The dial steps over a thread that is gone": {
     threads: { Home: "is idle", Bob: "is idle", Cid: "is idle" },
-    story: [["press agent key 4", "Bob opens"], ["press agent key 5", "Cid opens"], ["Bob is settled"], ["turn the dial left", "Home opens"]],
+    story: [["press agent key 4", "T3 Code gets ⌘2"], ["press agent key 5", "T3 Code gets ⌘3"], ["Bob is settled"], ["turn the dial left", "Home opens"]],
   },
   "One twist is one thread": {
     threads: { Home: "is idle", Busy: "is working", Ask: "needs you" },

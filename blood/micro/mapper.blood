@@ -17,7 +17,7 @@ pub enum Heard {
     CannotRecord
     Cancel
     Clear
-    /// 60 times a second, while `is_scrolling`.
+    /// 60 times a second, while it `wants_frames`.
     Frame
 }
 
@@ -64,6 +64,10 @@ pub fn Editing.key(e: Editing) -> Option<str> {
 
 priv struct Held { id: str, shortcut: Shortcut }
 
+/// To type as soon as T3 Code is in front.
+@derive(Copy)
+priv struct Later { shortcut: Shortcut, until_ms: u64 }
+
 pub struct Mapper {
     pub buttons: Vec<Button>
     pub threads: Vec<Thread>
@@ -82,17 +86,18 @@ pub struct Mapper {
     priv turned_ms: Option<u64>
     priv held: Vec<Held>
     priv polls: u64
+    priv later: Option<Later>
 }
 
 pub fn Mapper.new(move buttons: Vec<Button>) -> Mapper {
     Mapper {
         buttons, threads: [], keys: [Option<Thread>.None for _ in 0..AGENT_KEYS], editing: .No, message: .None, connected: false
         rotation: Rotation.new(), stick: .Idle, speed: 0.0, scrolling: false, fresh: false, called: false, pushed_ms: 0
-        turned_ms: .None, held: [], polls: 0
+        turned_ms: .None, held: [], polls: 0, later: .None
     }
 }
 
-pub fn Mapper.is_scrolling(m: Mapper) -> bool { m.scrolling }
+pub fn Mapper.wants_frames(m: Mapper) -> bool { m.scrolling || m.later.is_some() }
 
 pub fn light(status: Option<Status>, id: u64) -> Light {
     match status {
@@ -178,7 +183,7 @@ pub fn Mapper.hear(mut m: Mapper, now: Now, move what: Heard) -> Vec<Do> {
             stop(mut m, mut out)
             if !again { edit(mut m, key, mut out) }
         }
-        .ClickedAgent(at) => jump(mut m, at, mut out)
+        .ClickedAgent(at) => jump(mut m, now, at, mut out)
         .Recorded(shortcut) => {
             // Give the keyboard back first, whatever else is going on.
             out.push(.StopRecording)
@@ -220,15 +225,23 @@ priv fn fixed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
         else if m.rotation.back(m.threads) is .Some(back) { out.push(.OpenThread(back.clone())) }
     } else if id.starts_with("AG") {
         let digits: view str = id[2..id.len()]
-        jump(mut m, std.num.parse_u64(digits) ?? AGENT_KEYS, mut out)
+        jump(mut m, now, std.num.parse_u64(digits) ?? AGENT_KEYS, mut out)
     }
 }
 
-priv fn jump(mut m: Mapper, at: u64, mut out: Vec<Do>) {
+/// The first two open their thread. The lower four press ⌘1 to ⌘4, whatever they show.
+priv fn jump(mut m: Mapper, now: Now, at: u64, mut out: Vec<Do>) {
     if at >= m.keys.len() { return }
-    let .Some(id) = m.keys[at].clone().map({ move t => t.id }) else { return }
-    m.rotation.jumped(id, m.threads)
-    out.push(.OpenThread(id.clone()))
+    // A recording would take the ⌘1 for itself.
+    if at >= WORKING_KEYS && m.editing is .Recording { .. } { return }
+    m.later = .None
+    let id = m.keys[at].clone().map({ move t => t.id })
+    if id is .Some(id) { m.rotation.jumped(id, m.threads) }
+    if at >= WORKING_KEYS {
+        let shortcut = sidebar_chat(at - WORKING_KEYS)
+        tap(shortcut, now, mut out)
+        if !now.t3_in_front { m.later = .Some(Later { shortcut, until_ms: now.ms + 2000 }) }
+    } else if id is .Some(id) { out.push(.OpenThread(id.clone())) }
 }
 
 priv fn pressed(mut m: Mapper, now: Now, id: str, mut out: Vec<Do>) {
@@ -286,6 +299,7 @@ priv fn edit(mut m: Mapper, key: str, mut out: Vec<Do>) {
 }
 
 priv fn record(mut m: Mapper, key: str, mut out: Vec<Do>) {
+    m.later = .None
     m.editing = .Recording(key.clone())
     m.message = .Some("Press the keyboard shortcut you want to assign.".clone())
     out.push(.Record)
@@ -324,6 +338,10 @@ priv fn pushed(mut m: Mapper, now: Now, angle: f64, distance: f64, mut out: Vec<
 }
 
 priv fn frame(mut m: Mapper, now: Now, mut out: Vec<Do>) {
+    if m.later is .Some(later) {
+        if now.t3_in_front || now.ms > later.until_ms { m.later = .None }
+        if now.t3_in_front { tap(later.shortcut, now, mut out) }
+    }
     if !m.scrolling { return }
     // The release got lost and the stick has said nothing for a while, or another app came forward:
     // that one must not scroll, and T3 Code isn't called back over it either.

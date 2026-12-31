@@ -130,7 +130,7 @@ struct MapperView: View {
     private func agentKey(_ index: Int) -> some View {
         let thread = controller.agentThreads[index]
         return Button {
-            if let thread { controller.openThread(thread) }
+            controller.pressAgentKey(index)
         } label: {
             Text(thread?.title ?? "")
                 .font(.system(size: 9, weight: .semibold))

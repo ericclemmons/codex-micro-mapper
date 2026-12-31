@@ -9,7 +9,7 @@ device.
 | Control | Does |
 |---|---|
 | Top 2 agent keys | The first two working threads |
-| Lower 4 agent keys | The first four chats in the sidebar, like ⌘1 through ⌘4 |
+| Lower 4 agent keys | Press `⌘1` through `⌘4`: the first four chats in the sidebar |
 | Row of four, key 1 | Toggle the browser side panel (`⌘⇧J`) |
 | Key 2 | Toggle the terminal drawer (`⌘J`) |
 | Key 3 | Settle the thread (`⌘⇧S`) |
@@ -25,8 +25,10 @@ forward instead of typing into that app.
 
 Thread state is polled read-only from `~/.t3/userdata/statev2.sqlite`. That
 schema is private to T3 Code and can change in any update. Only threads on this
-Mac are listed, and worker threads spawned by agents are skipped until you open
-them. `make t3-keys` prints what each agent key would open.
+Mac are listed. `make t3-keys` prints what each agent key shows. The lower four
+always press `⌘1` through `⌘4`, so T3 Code decides what opens. Their lights and
+titles are read from the database and can differ if you drag or group chats in
+the sidebar, have drafts, turn off its Working section or filter it to a project.
 
 Quit the ChatGPT app while using this. It drives the same lights and keys.
 

@@ -2,7 +2,7 @@
 // what they like as long as it keeps to this. To change what the Mapper does, change it here first.
 //
 //   a key         one of the six in the bottom two rows. It has a shortcut, and you can give it another one
-//   an agent key  one of the six above them. It shows a T3 Code thread, and opens it
+//   an agent key  one of the six above them. It shows a T3 Code thread, and opens it. The lower four do that with ⌘1 to ⌘4
 //   recording     somebody clicked a key in the window, and the next shortcut they type is meant for it
 //
 // scenes.ts says which thread comes next. Not in here: the bytes the Micro sends, T3 Code's database, how the window looks.
