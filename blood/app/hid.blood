@@ -13,7 +13,8 @@ pub fn listen(inbox: u64, vendor: i64, product: i64) -> bool needs { Mac } {
     Mac.hid_match(manager, which)
     Mac.hid_on_device(manager, Mac.found_fn(), inbox)
     Mac.hid_on_removal(manager, Mac.lost_fn(), inbox)
-    Mac.hid_schedule(manager, Mac.main_loop(), default_mode())
+    // macOS keeps this string without holding on to it, and reads it again whenever a Micro connects.
+    Mac.hid_schedule(manager, Mac.main_loop(), Mac.retain(default_mode()))
     Mac.hid_open(manager, 0) == 0
 }
 
